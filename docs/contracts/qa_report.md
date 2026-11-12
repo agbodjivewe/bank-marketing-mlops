@@ -81,16 +81,22 @@ Règle : au premier run, sans baseline, `regression.passed` vaut `true` et `base
   "checks": [
     {
       "name": "f1",
+      "source": "metrics.f1",
       "value": 0.0,
       "operator": ">=",
       "threshold": 0.0,
-      "passed": true
+      "passed": true,
+      "error": null
     }
   ]
 }
+  
+
 ```
 
 Règle : `decision` vaut `PASS` seulement si **tous** les `checks` ont `passed: true`.
+Règle : toute valeur absente ou invalide fait échouer son check (`passed: false`) et renseigne `error`.
+Règle : `config_sha256` est calculé sur le contenu du YAML après normalisation des fins de ligne (`\r\n` en `\n`).
 
 ## 4. Chemins de stockage MinIO (PROPOSITION, à confirmer avec le membre 2)
 
