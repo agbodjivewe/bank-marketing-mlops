@@ -47,10 +47,15 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
     "deltas": {},
     "passed": true
   },
-  "fairness": {
+    "fairness": {
     "sensitive_features": ["age_group", "marital"],
-    "demographic_parity_difference": {},
-    "equal_opportunity_difference": {}
+    "min_group_size": 30,
+    "demographic_parity_difference": {"age_group": 0.0, "marital": 0.0},
+    "equal_opportunity_difference": {"age_group": 0.0, "marital": 0.0},
+    "selection_rate_by_group": {},
+    "recall_by_group": {},
+    "group_sizes": {},
+    "small_groups": {}
   }
 }
 ```
