@@ -66,6 +66,8 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
 Les valeurs `0.0` ci-dessus sont des **espaces réservés** : aucun résultat réel n'a encore été calculé.
 
 Règle : si l'Agent QA échoue, il écrit `"status": "error"` avec un message dans `error`, puis le pipeline s'arrête et une notification est produite.
+Règle : en cas d'erreur, `metrics`, `leakage_check`, `regression` et `fairness` valent `null`. Le Quality Gate échoue alors automatiquement.
+Règle : le SHA-256 d'un fichier binaire (modèle, jeu de données) est calculé sur ses octets bruts, sans normalisation.
 Règle : au premier run, sans baseline, `regression.passed` vaut `true` et `baseline_available` vaut `false`.
 
 ## 3. Sortie 2 : gate_decision.json (produit par le Quality Gate)
