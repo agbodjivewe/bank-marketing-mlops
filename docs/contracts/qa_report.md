@@ -105,10 +105,32 @@ Règle : `config_sha256` est calculé sur le contenu du YAML après normalisatio
 - `reports/<run_id>/qa_report.json`
 - `reports/<run_id>/gate_decision.json`
 
-## 5. Lien avec l'approbation humaine
 
-L'approbation ne s'applique qu'à un couple (`run_id`, `model_sha256`).
-Si le modèle change, l'approbation précédente n'est plus valide.
+## 5. Approbation humaine : approval.json
+
+Produit par l'interface de supervision (membre 3), lu par l'Agent Release (membre 2).
+
+```json
+{
+  "schema_version": "1.0",
+  "run_id": "20261112T103000Z-ab12cd",
+  "model_sha256": "<même empreinte que dans qa_report.json>",
+  "verdict": "APPROVED",
+  "approver": "<nom de l'approbateur>",
+  "comment": "",
+  "decided_at": "2026-11-12T10:35:00Z",
+  "gate_decision": "PASS",
+  "gate_config_sha256": "<empreinte de config/quality_gate.yaml>"
+}
+```
+
+Règles :
+- Une approbation n'est valable que pour un couple (`run_id`, `model_sha256`). Si le modèle change, elle ne s'applique plus.
+- On ne peut approuver que si `gate_decision` vaut `PASS` et que le rapport QA est en succès.
+- Un rejet (`REJECTED`) est toujours possible et exige un commentaire.
+- Une seule décision par run, non modifiable : pour revenir dessus, il faut un nouveau run.
+- Chemin MinIO proposé : `reports/<run_id>/approval.json`.
+- Avant tout déploiement, l'Agent Release doit appeler `verify_approval(approval, run_id, model_sha256)` (module `src/qa/approval.py`) avec le `model_sha256` **recalculé** sur le modèle qu'il déploie, et s'arrêter si `valid` vaut `false`.
 
 ## 6. Questions ouvertes
 
