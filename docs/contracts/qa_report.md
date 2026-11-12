@@ -42,9 +42,12 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
     "found": [],
     "passed": true
   },
-  "regression": {
+    "regression": {
     "baseline_run_id": null,
+    "baseline_available": false,
+    "tolerances": {"f1": 0.02, "precision": 0.02, "recall": 0.02, "pr_auc": 0.02},
     "deltas": {},
+    "regressed_metrics": [],
     "passed": true
   },
     "fairness": {
@@ -63,6 +66,7 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
 Les valeurs `0.0` ci-dessus sont des **espaces réservés** : aucun résultat réel n'a encore été calculé.
 
 Règle : si l'Agent QA échoue, il écrit `"status": "error"` avec un message dans `error`, puis le pipeline s'arrête et une notification est produite.
+Règle : au premier run, sans baseline, `regression.passed` vaut `true` et `baseline_available` vaut `false`.
 
 ## 3. Sortie 2 : gate_decision.json (produit par le Quality Gate)
 
