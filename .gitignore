@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -11,7 +11,7 @@ venv/
 .env.*
 !.env.example
 
-# Données et modèles générés
+# DonnÃ©es et modÃ¨les gÃ©nÃ©rÃ©s
 data/raw/*
 data/processed/*
 artifacts/*
@@ -24,13 +24,11 @@ mlruns/
 !data/processed/.gitkeep
 !artifacts/.gitkeep
 
-<<<<<<< Updated upstream
-# Éditeurs et systèmes
+# Ã‰diteurs et systÃ¨mes
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-=======
 # mkdocs/Zensical documentation
 /site
 
@@ -96,7 +94,7 @@ artifacts/*
 !artifacts/.gitkeep
 mlruns/
 mlartifacts/
-models/
+/models/
 *.joblib
 *.pkl
 
@@ -106,4 +104,3 @@ logs/
 
 # Local Docker data
 minio-data/
->>>>>>> Stashed changes
