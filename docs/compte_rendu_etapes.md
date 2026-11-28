@@ -1,0 +1,290 @@
+# Compte rendu de suivi — Projet 4 : Pipeline MLOps multi-agents
+
+> Journal de bord commun aux trois membres. Chaque étape réalisée est consignée ici
+> avec les **commandes réellement exécutées** et les **résultats réellement obtenus**.
+> Règle : ne jamais inscrire un résultat qui n'a pas été observé. Un champ inconnu reste vide.
+
+---
+
+## 0. Informations générales
+
+| Champ | Valeur |
+|---|---|
+| Intitulé | Projet 4 : Concevoir un pipeline MLOps multi-agents |
+| Dataset | Bank Marketing — UCI (https://archive.ics.uci.edu/dataset/222/bank+marketing), fichier `bank-full.csv` |
+| Objectif ML | Prédire `y` (souscription à un dépôt à terme : yes/no) |
+| Dépôt | https://github.com/agbodjivewe/bank-marketing-mlops |
+| Établissement / cours | ______________________ |
+| Enseignant | ______________________ |
+| Date de début | ______________________ |
+| Date de soutenance | ______________________ |
+
+---
+
+## 1. Équipe, machines et branches
+
+| | Membre 1 — PC A | Membre 2 — PC B | Membre 3 — PC C |
+|---|---|---|---|
+| Nom | ______________ | ______________ | ______________ |
+| Rôle | Data & Machine Learning | Infrastructure & Orchestration | QA, Qualité & Interface |
+| Branche | `feature/data-validation` | `feature/minio-setup` | `feature/qa-dashboard` |
+| OS | Windows 11 | Windows | ______________ |
+| Shell / IDE | PowerShell / VS Code | PowerShell / VS Code | ______________ |
+| Python | 3.11.9 | 3.11.7 | ______________ |
+| Docker / Compose | ______________ | 29.8.1 / v5.5.1 | ______________ |
+| `.venv` fonctionnel | ✅ (vérifié le ____/____/____) | ☐ | ☐ |
+| `pip check` OK | ✅ | ☐ | ☐ |
+| `pytest` OK | ✅ 17 passed | ☐ | ☐ |
+
+---
+
+## 2. Feuille de route et avancement
+
+| Phase | Tâche | Responsable | Dépend de | Statut | Date de validation |
+|---|---|---|---|---|---|
+| 0 | Environnement PC A | M1 | — | ✅ Validé | ____/____/____ |
+| 0 | Environnement PC B | M2 | — | ☐ | ____/____/____ |
+| 0 | Environnement PC C | M3 | — | ☐ | ____/____/____ |
+| 1 | Contrat d'intégration validé à trois | M1+M2+M3 | Phase 0 | ☐ Proposé | ____/____/____ |
+| 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | ☐ En cours | ____/____/____ |
+| 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
+| 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ☐ | ____/____/____ |
+| 3 | Agent Training + MLflow | M1 | Agent Data | ☐ | ____/____/____ |
+| 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
+| 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
+| 5 | Streamlit + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
+| 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
+| 6 | FastAPI | ______ | ______ | ☐ | ____/____/____ |
+| 6 | GitHub Actions (CI/CD) | ______ | ______ | ☐ | ____/____/____ |
+| 6 | Tests d'intégration bout en bout | M1+M2+M3 | Phases 1–5 | ☐ | ____/____/____ |
+| 6 | Comparaison classique vs agentique | M1+M2+M3 | Pipeline complet | ☐ | ____/____/____ |
+| 6 | Rapport + démonstration | M1+M2+M3 | Tout | ☐ | ____/____/____ |
+
+Légende : ☐ à faire · 🔄 en cours · ✅ validé · ❌ bloqué
+
+---
+
+## 3. Contrat d'intégration (statut : PROPOSÉ — à valider)
+
+| Élément | Proposition | Validé par M1 | M2 | M3 |
+|---|---|---|---|---|
+| Dataset brut | `datasets/raw/<sha256>/bank-full.csv` | ☐ | ☐ | ☐ |
+| Dataset traité | `datasets/processed/<sha256>/{train,test}.csv` | ☐ | ☐ | ☐ |
+| Métadonnées dataset | `datasets/metadata/<sha256>.json` | ☐ | ☐ | ☐ |
+| Modèle | `models/<mlflow_run_id>/model.joblib` | ☐ | ☐ | ☐ |
+| Résultat Training | `models/<mlflow_run_id>/training_result.json` (contient `model_sha256`) | ☐ | ☐ | ☐ |
+| Rapports | `reports/<pipeline_run_id>/{data_report,qa_report,gate_decision,approval}.json` | ☐ | ☐ | ☐ |
+| Lien approbation ↔ modèle | `approval.json` contient `model_sha256` ; Release refuse si le hash diffère | ☐ | ☐ | ☐ |
+| État LangGraph | `src/orchestration/state.py` — champs : ______________________ | ☐ | ☐ | ☐ |
+| Seuils Quality Gate | `config/quality_gate.yaml` — seuils : ______________________ | ☐ | ☐ | ☐ |
+
+Modifications apportées au contrat après discussion :
+
+- ______________________________________________________________
+- ______________________________________________________________
+
+---
+
+## 4. Journal détaillé des étapes
+
+> Copier le modèle de l'annexe A pour chaque nouvelle étape.
+
+### Membre 1 — PC A
+
+#### Étape A-0 — Réparation de l'environnement Python
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Branche | `feature/data-validation` |
+| Objectif | Obtenir un `.venv` fonctionnel avec toutes les dépendances installées |
+| Problème constaté | Le `.venv` pointait vers `C:\Users\agbod\AppData\Local\Programs\Python\Python311\python.exe`, qui n'existait plus ; le venv avait été créé dans un autre dossier avant le déplacement du projet. |
+| Commandes exécutées | `winget install -e --id Python.Python.3.11` · `py -3.11 -m venv .venv` · `.\.venv\Scripts\Activate.ps1` · `pip install -r requirements.txt` · `pip check` |
+| Résultat obtenu | Python 3.11.9 · `pip check` : « No broken requirements found » · versions : pandas 2.2.3, numpy 2.1.3, scikit-learn 1.5.2, matplotlib 3.11.2, mlflow 2.17.2 · `pytest` : 17 passed |
+| Vérification sur données réelles | `python -m src.data.data_validation --separator ";"` → VALIDE, 45 211 lignes × 17 colonnes, 0 NaN, 4 avertissements |
+| Observations | Valeurs `unknown` : job 288 (0,64 %), education 1 857 (4,11 %), contact 13 020 (28,80 %), poutcome 36 959 (81,75 %). Conservées comme catégorie à part entière. |
+| Statut | ✅ Validé |
+
+#### Étape A-1 — Finalisation du `.gitignore`
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Branche | `feature/data-validation` |
+| Objectif | Commiter le `.gitignore` simplifié + règles MLflow, Streamlit, tests |
+| Fichiers modifiés | `.gitignore` |
+| Commandes exécutées | ______________________________________________ |
+| Hash du commit | ______________ |
+| Résultat de `git check-ignore -v ...` | ______________________________________________ |
+| Équipe prévenue (M2, M3) | ☐ Oui — date : ____/____/____ |
+| Statut | ☐ |
+
+#### Étape A-2 — Agent Data : doublons et hash SHA-256
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Fichiers créés / modifiés | ______________________________________________ |
+| Nombre de lignes dupliquées détectées | ______________ |
+| SHA-256 du dataset brut | ______________________________________________ |
+| Tests ajoutés / résultat pytest | ______________ |
+| Statut | ☐ |
+
+#### Étape A-3 — Agent Data : nettoyage, split stratifié, métadonnées
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Colonnes supprimées (fuite de données) | `duration` — justification : ______________________ |
+| Ratio train/test, seed | ______ / ______ , seed = ______ |
+| Répartition de `y` (train / test) | yes ____ % / no ____ % — yes ____ % / no ____ % |
+| SHA-256 des fichiers traités | train : ______________ · test : ______________ |
+| Chemin du fichier de métadonnées | ______________________ |
+| Statut | ☐ |
+
+#### Étape A-4 — Agent Training + MLflow
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Modèles comparés | ______________________________________________ |
+| Prétraitement (numérique / catégoriel) | ______________________________________________ |
+| Gestion du déséquilibre de classes | ______________________________________________ |
+| MLflow run_id retenu | ______________ |
+| SHA-256 du modèle | ______________ |
+| Reproductibilité vérifiée (2 runs identiques) | ☐ Oui ☐ Non — écart : ______ |
+| Statut | ☐ |
+
+### Membre 2 — PC B
+
+#### Étape B-___ — ______________________
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Objectif | ______________________________________________ |
+| Fichiers créés / modifiés | ______________________________________________ |
+| Commandes exécutées | ______________________________________________ |
+| Résultat obtenu | ______________________________________________ |
+| Vérification MinIO : conteneur / console web / buckets `datasets` `reports` `models` | ☐ / ☐ / ☐ ☐ ☐ |
+| Statut | ☐ |
+
+### Membre 3 — PC C
+
+#### Étape C-___ — ______________________
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Objectif | ______________________________________________ |
+| Fichiers créés / modifiés | ______________________________________________ |
+| Commandes exécutées | ______________________________________________ |
+| Résultat obtenu | ______________________________________________ |
+| Statut | ☐ |
+
+---
+
+## 5. Résultats expérimentaux (à remplir uniquement avec des valeurs mesurées)
+
+| Modèle | run_id MLflow | F1 | Precision | Recall | PR-AUC | ROC-AUC | Balanced accuracy | Seuil de décision |
+|---|---|---|---|---|---|---|---|---|
+| Baseline (ex. classe majoritaire) | | | | | | | | |
+| ______________ | | | | | | | | |
+| ______________ | | | | | | | | |
+
+### Analyse d'équité
+
+| Attribut sensible | Groupes | Métrique | Valeur par groupe | Écart max | Seuil accepté | Conclusion |
+|---|---|---|---|---|---|---|
+| `age` (tranches) | ______ | ______ | ______ | ______ | ______ | ______ |
+| `marital` | ______ | ______ | ______ | ______ | ______ | ______ |
+
+### Décision du Quality Gate
+
+| pipeline_run_id | Modèle (sha256) | Décision PASS/FAIL | Règles en échec | Date |
+|---|---|---|---|---|
+| | | | | |
+
+### Approbation humaine
+
+| pipeline_run_id | model_sha256 | Décision (Approve/Reject) | Approbateur | Motif | Date/heure |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### Comparaison approche classique vs agentique
+
+| Critère | Classique (script séquentiel) | Agentique (LangGraph) |
+|---|---|---|
+| Temps d'exécution total | | |
+| Traçabilité des décisions | | |
+| Gestion des échecs | | |
+| Contrôle des permissions | | |
+| Effort de maintenance | | |
+| Observations | | |
+
+---
+
+## 6. Décisions techniques
+
+| # | Date | Décision | Alternatives envisagées | Justification | Décidé par |
+|---|---|---|---|---|---|
+| D1 | ____/____/____ | Valeurs `unknown` conservées comme catégorie | Imputation, suppression des lignes | Information réelle (ex. client jamais contacté pour `poutcome` à 81,75 %), pas de perte de lignes | M1 |
+| D2 | ____/____/____ | Exclusion de `duration` | La conserver | Connue seulement après l'appel → fuite de données | ______ |
+| D3 | ____/____/____ | Python 3.11 sur tous les PC | Autres versions | Compatibilité des dépendances, reproductibilité | ______ |
+| D4 | | | | | |
+
+---
+
+## 7. Difficultés rencontrées et résolutions
+
+| # | Date | Membre | Problème | Cause identifiée | Solution appliquée | Temps perdu |
+|---|---|---|---|---|---|---|
+| P1 | ____/____/____ | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
+| P2 | | | | | | |
+
+---
+
+## 8. Pull Requests et intégration
+
+| PR # | Branche source → cible | Contenu | Relue par | Tests CI | Fusionnée le |
+|---|---|---|---|---|---|
+| | `feature/data-validation` → `main` | | | ☐ | |
+| | `feature/minio-setup` → `main` | | | ☐ | |
+| | `feature/qa-dashboard` → `main` | | | ☐ | |
+
+---
+
+## 9. Réunions et coordination
+
+| Date | Participants | Sujets abordés | Décisions | Actions (qui / quoi / quand) |
+|---|---|---|---|---|
+| | | | | |
+
+---
+
+## 10. Limites connues du système
+
+- ______________________________________________________________
+- ______________________________________________________________
+
+---
+
+## Annexe A — Modèle vierge d'étape
+
+```markdown
+#### Étape X-n — <titre>
+
+| Champ | Contenu |
+|---|---|
+| Date | ____/____/____ |
+| Membre / PC / branche | ______ / ______ / ______ |
+| Objectif | |
+| Pourquoi | |
+| Fichiers créés / modifiés | |
+| Commandes exécutées | |
+| Résultat obtenu (copier la sortie réelle) | |
+| Erreurs rencontrées et correction | |
+| Dépendances avec les autres membres | |
+| Hash du commit | |
+| Statut | ☐ |
+```
