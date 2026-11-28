@@ -31,8 +31,8 @@
 | OS | Windows 11 | Windows | ______________ |
 | Shell / IDE | PowerShell / VS Code | PowerShell / VS Code | ______________ |
 | Python | 3.11.9 | 3.11.7 | ______________ |
-| Docker / Compose | ______________ | 29.8.1 / v5.5.1 | ______________ |
-| `.venv` fonctionnel | ✅ (vérifié le ____/____/____) | ☐ | ☐ |
+| Docker / Compose | 29.9.3 / v5.7.1 | 29.8.1 / v5.5.1 | ______________ |
+| `.venv` fonctionnel | ✅ (vérifié le 27/11/2026) | ☐ | ☐ |
 | `pip check` OK | ✅ | ☐ | ☐ |
 | `pytest` OK | ✅ 17 passed | ☐ | ☐ |
 
@@ -42,7 +42,7 @@
 
 | Phase | Tâche | Responsable | Dépend de | Statut | Date de validation |
 |---|---|---|---|---|---|
-| 0 | Environnement PC A | M1 | — | ✅ Validé | ____/____/____ |
+| 0 | Environnement PC A | M1 | — | ✅ Validé | 27/11/2026 |
 | 0 | Environnement PC B | M2 | — | ☐ | ____/____/____ |
 | 0 | Environnement PC C | M3 | — | ☐ | ____/____/____ |
 | 1 | Contrat d'intégration validé à trois | M1+M2+M3 | Phase 0 | ☐ Proposé | ____/____/____ |
@@ -109,26 +109,30 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
+| Date | 27/11/2026 |
 | Branche | `feature/data-validation` |
-| Objectif | Commiter le `.gitignore` simplifié + règles MLflow, Streamlit, tests |
-| Fichiers modifiés | `.gitignore` |
-| Commandes exécutées | ______________________________________________ |
-| Hash du commit | ______________ |
+| Objectif | Commiter le `.gitignore` simplifié et le modèle de compte rendu |
+| Fichiers modifiés | `.gitignore`, `docs/compte_rendu_etapes.md` (création) |
+| Commandes exécutées | `git config --global user.name/user.email` · `git add .gitignore docs/compte_rendu_etapes.md` · `git commit` · `git push origin feature/data-validation` |
+| Hash du commit | `6a75d22` |
 | Résultat de `git check-ignore -v ...` | ______________________________________________ |
+| Reste à faire | Ajouter les règles `mlartifacts/`, `.streamlit/secrets.toml`, `.coverage`, `htmlcov/`, `*.log`, `.venv*/` |
 | Équipe prévenue (M2, M3) | ☐ Oui — date : ____/____/____ |
-| Statut | ☐ |
+| Statut | 🔄 Partiellement validé |
 
 #### Étape A-2 — Agent Data : doublons et hash SHA-256
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
-| Fichiers créés / modifiés | ______________________________________________ |
-| Nombre de lignes dupliquées détectées | ______________ |
-| SHA-256 du dataset brut | ______________________________________________ |
-| Tests ajoutés / résultat pytest | ______________ |
-| Statut | ☐ |
+| Date | 28/11/2026 |
+| Fichiers créés / modifiés | `src/data/data_versioning.py` (création), `tests/test_data_versioning.py` (création) |
+| SHA-256 du dataset brut (`bank-full.csv`) | `d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d` |
+| Vérification indépendante du hash | `Get-FileHash -Algorithm SHA256` (Windows) → empreinte identique |
+| Tests A-2.1 | 4 passed (`test_data_versioning.py`) · suite complète : 21 passed |
+| Fichiers modifiés (A-2.2) | `src/data/data_validation.py` (champ `duplicate_rows`, détection, rapport), `tests/test_data_validation.py` (1 test) |
+| Nombre de lignes dupliquées détectées | 0 (sur 45 211 lignes) |
+| Tests A-2.2 | `test_duplicate_rows_detected` passed · suite complète : 22 passed |
+| Statut | ✅ Validé |
 
 #### Étape A-3 — Agent Data : nettoyage, split stratifié, métadonnées
 
@@ -231,7 +235,9 @@ Modifications apportées au contrat après discussion :
 | D1 | ____/____/____ | Valeurs `unknown` conservées comme catégorie | Imputation, suppression des lignes | Information réelle (ex. client jamais contacté pour `poutcome` à 81,75 %), pas de perte de lignes | M1 |
 | D2 | ____/____/____ | Exclusion de `duration` | La conserver | Connue seulement après l'appel → fuite de données | ______ |
 | D3 | ____/____/____ | Python 3.11 sur tous les PC | Autres versions | Compatibilité des dépendances, reproductibilité | ______ |
-| D4 | | | | | |
+| D4 | 28/11/2026 | Lignes dupliquées signalées en avertissement (non bloquant), supprimées au nettoyage | Erreur bloquante ; ne pas vérifier | Un doublon n'empêche pas d'utiliser le dataset ; il risque en revanche une fuite train/test, d'où sa suppression avant le split | M1 |
+| D5 | 28/11/2026 | Version du dataset = SHA-256 du fichier brut, lu en binaire | Numéro de version manuel, date | Identifiant unique, reproductible, vérifiable par un outil indépendant (`Get-FileHash`) | M1 |
+| D6 | | | | | | |
 
 ---
 
@@ -240,7 +246,8 @@ Modifications apportées au contrat après discussion :
 | # | Date | Membre | Problème | Cause identifiée | Solution appliquée | Temps perdu |
 |---|---|---|---|---|---|---|
 | P1 | ____/____/____ | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
-| P2 | | | | | | |
+| P2 | 27/11/2026 | M1 | `git commit` refusé : « Author identity unknown » ; le push affichait « Everything up-to-date » sans rien envoyer | Aucun `user.name` / `user.email` configuré dans Git sur le PC A | Configuration de l'identité avec `git config --global`, puis nouveau commit (`6a75d22`) | ______ |
+| P3 | | | | | | |
 
 ---
 
@@ -248,7 +255,7 @@ Modifications apportées au contrat après discussion :
 
 | PR # | Branche source → cible | Contenu | Relue par | Tests CI | Fusionnée le |
 |---|---|---|---|---|---|
-| | `feature/data-validation` → `main` | | | ☐ | |
+| #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 (en attente) | ☐ (pas encore de CI) | ____/____/____ |
 | | `feature/minio-setup` → `main` | | | ☐ | |
 | | `feature/qa-dashboard` → `main` | | | ☐ | |
 

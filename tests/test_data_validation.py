@@ -368,3 +368,17 @@ def test_cli_execution(tmp_path: Path, valid_dataframe: pd.DataFrame) -> None:
     invalid_df.to_csv(invalid_file, sep=";", index=False)
     exit_code_invalid = main(["--path", str(invalid_file)])
     assert exit_code_invalid == 1
+
+
+
+
+def test_duplicate_rows_detected(valid_dataframe: pd.DataFrame) -> None:
+    """Une ligne dupliquée est signalée en avertissement, sans bloquer."""
+    assert validate_dataframe(valid_dataframe).duplicate_rows == 0
+
+    df = pd.concat([valid_dataframe, valid_dataframe.iloc[[0]]], ignore_index=True)
+    result = validate_dataframe(df)
+    assert result.valid is True
+    assert result.duplicate_rows == 1
+    assert result.to_dict()["duplicate_rows"] == 1
+    assert any("dupliqu" in w.lower() for w in result.warnings)
