@@ -103,6 +103,31 @@ d'appels inutiles. Cette différence dépend surtout du seuil de décision, qui 
 À dire à l'oral : « La régression logistique retrouve 62 % des clients intéressés. Quand elle
 conseille un appel, elle a raison environ 1 fois sur 4, contre 1 sur 9 si on appelait au hasard. »
 
+**Modèle final et scores sur le jeu de test** (Gradient Boosting)
+
+| F1 | Precision | Recall | PR-AUC | ROC-AUC |
+|---|---|---|---|---|
+| 0,459 | 0,358 | 0,639 | 0,463 | 0,806 |
+
+À dire à l'oral : « Sur 9 043 clients jamais vus, le modèle retrouve 64 % des clients intéressés.
+Quand il conseille un appel, il a raison environ 1 fois sur 3, contre 1 sur 9 au hasard. »
+
+Les scores de test sont proches de ceux de la validation croisée : le modèle se comporte bien de la
+même façon sur des clients nouveaux.
+
+**MLflow**
+C'est le carnet de laboratoire du projet : il garde les paramètres, les scores et le modèle de
+chaque entraînement.
+
+**SHA-256 du modèle**
+L'humain approuve un fichier précis, identifié par son empreinte. Si le fichier change,
+l'approbation n'est plus valable.
+
+**Équité : un problème réel détecté**
+Le modèle conseille d'appeler 77 % des 60 ans et plus, mais seulement 14 % des 45-59 ans. Les plus
+âgés souscrivent vraiment plus souvent (33 % contre 10 %), mais le modèle amplifie cet écart. Lors
+d'un essai, le Quality Gate a donc refusé le modèle.
+
 ## 5. Questions possibles du professeur
 
 **Pourquoi ne pas utiliser l'accuracy ?**
@@ -131,6 +156,11 @@ Un test lance deux fois la préparation et vérifie que les fichiers ont la mêm
 
 **Pourquoi les données ne sont-elles pas sur GitHub ?**
 GitHub sert au code. Les données sont destinées à MinIO, et leur empreinte permet de les vérifier.
+
+**Le même entraînement donne-t-il le même fichier sur tous les PC ?**
+Sur mon PC, oui. Sur un autre, l'empreinte peut changer, car le fichier enregistre le nombre de
+threads du processeur. Les prédictions étaient identiques lors de mon essai. C'est pourquoi on
+transmet le modèle approuvé au lieu de le réentraîner ailleurs.
 
 ## 6. Limites à reconnaître
 

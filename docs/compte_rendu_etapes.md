@@ -160,7 +160,7 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | 07/12/2026 (A-4.1 et A-4.2) |
+| Date | 07/12/2026 (A-4.1, A-4.2 et A-4.3) |
 | Fichiers créés (A-4.1) | `src/models/__init__.py`, `src/models/model_pipeline.py`, `tests/test_model_pipeline.py` |
 | Modèles comparés | A-4.1 : baseline (classe majoritaire), régression logistique · A-4.2 : Random Forest, HistGradientBoosting |
 | Méthode de comparaison | Validation croisée stratifiée à 5 parties sur `train.csv`, seed 42 ; `test.csv` non utilisé |
@@ -168,12 +168,15 @@ Modifications apportées au contrat après discussion :
 | Gestion du déséquilibre de classes | `class_weight="balanced"` |
 | Tests A-4.1 | 4 nouveaux tests · suite complète : 37 passed (16 avertissements SciPy non bloquants) |
 | Tests A-4.2 | Suite complète : 37 passed · `scipy==1.17.1` fixé dans `requirements.txt` |
-| Hash du commit (A-4.1) | `7bf25cc` |
+| Hash des commits | A-4.1 : `7bf25cc` · A-4.2 : `1270ea3` |
 | Écart entre les deux meilleurs modèles (A-4.2) | PR-AUC presque identique. Moyennes Random Forest / HistGradientBoosting avec 3 découpages différents : 0,4418 / 0,4447 (seed 42), 0,4423 / 0,4425 (seed 1), 0,4398 / 0,4402 (seed 2) |
-| MLflow run_id retenu | ______________ |
-| SHA-256 du modèle | ______________ |
-| Reproductibilité vérifiée (2 runs identiques) | ☐ Oui ☐ Non — écart : ______ |
-| Statut | 🔄 A-4.1 et A-4.2 validées |
+| Fichiers créés (A-4.3) | `src/models/train.py`, `tests/test_train.py` |
+| Tests A-4.3 | 2 nouveaux tests · suite complète : 39 passed (45 avertissements non bloquants) |
+| Modèle sélectionné | HistGradientBoosting (meilleure PR-AUC en validation croisée) |
+| MLflow run_id retenu | `d8f7f337c3e944e38bcbf8f8f7a665fb` |
+| SHA-256 du modèle | `26583749d7e398d9e4f9657f57d3b64efc81a1f1ce96a5ab15b2bab18967a110` |
+| Reproductibilité vérifiée (2 runs identiques) | ✅ Oui sur le PC A : même SHA-256 et mêmes scores. Sur une machine avec un autre nombre de cœurs, le SHA-256 peut changer (le fichier enregistre le nombre de threads) ; prédictions identiques lors d'un essai avec 4, 8 et 22 threads |
+| Statut | 🔄 Entraînement validé ; reste `run_training_agent` et l'envoi vers MinIO |
 
 ### Membre 2 — PC B
 
@@ -215,18 +218,26 @@ Moyennes en validation croisée (5 parties) sur `train.csv`, seuil de décision 
 | Random Forest | — | 0,4742 | 0,4369 | 0,5190 | 0,4418 | 0,7936 | 0,7152 | 0,5 |
 | HistGradientBoosting | — | 0,4495 | 0,3539 | 0,6166 | 0,4447 | 0,7973 | 0,7336 | 0,5 |
 
+Scores finaux sur `test.csv` (run `d8f7f337`) :
+
+| Modèle | F1 | Precision | Recall | PR-AUC | ROC-AUC | Balanced accuracy | Seuil |
+|---|---|---|---|---|---|---|---|
+| HistGradientBoosting | 0,4592 | 0,3584 | 0,6389 | 0,4626 | 0,8060 | 0,7437 | 0,5 |
+
 ### Analyse d'équité
+
+Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5ff`) sur le modèle du run `d8f7f337`.
 
 | Attribut sensible | Groupes | Métrique | Valeur par groupe | Écart max | Seuil accepté | Conclusion |
 |---|---|---|---|---|---|---|
-| `age` (tranches) | ______ | ______ | ______ | ______ | ______ | ______ |
-| `marital` | ______ | ______ | ______ | ______ | ______ | ______ |
+| `age` (tranches) | <30, 30-44, 45-59, 60+ | Taux de clients sélectionnés | 42,4 % / 16,6 % / 13,9 % / 77,4 % | 0,635 | 0,30 (provisoire) | ❌ Seuil dépassé. Taux réel de souscription : 17,8 % / 10,0 % / 9,8 % / 33,2 % |
+| `marital` | divorced, married, single | Taux de clients sélectionnés | 18,0 % / 15,8 % / 32,7 % | 0,169 | 0,30 (provisoire) | ✅ Sous le seuil |
 
 ### Décision du Quality Gate
 
 | pipeline_run_id | Modèle (sha256) | Décision PASS/FAIL | Règles en échec | Date |
 |---|---|---|---|---|
-| | | | | |
+| Essai local (pas d'exécution du pipeline) | `26583749…a110` | FAIL | `fairness_age_group` : 0,635 > 0,30 (8 règles sur 9 respectées) | 07/12/2026 |
 
 ### Approbation humaine
 
@@ -261,7 +272,8 @@ Moyennes en validation croisée (5 parties) sur `train.csv`, seuil de décision 
 | D8 | 03/12/2026 | CSV préparés : séparateur `,`, UTF-8, fins de ligne LF imposées | Format par défaut de pandas (CRLF sous Windows) | Même SHA-256 sous Windows et sous Linux | M1 |
 | D9 | 03/12/2026 | Données hors de Git (`artifacts/` ignoré), seul le SHA-256 est tracé | Commiter les CSV | Le stockage des données est le rôle de MinIO | M1 |
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
-| D11 | | | | | |
+| D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
+| D12 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
