@@ -46,7 +46,7 @@
 | 0 | Environnement PC B | M2 | — | ☐ | ____/____/____ |
 | 0 | Environnement PC C | M3 | — | ☐ | ____/____/____ |
 | 1 | Contrat d'intégration validé à trois | M1+M2+M3 | Phase 0 | ☐ Proposé | ____/____/____ |
-| 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | ☐ En cours | ____/____/____ |
+| 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | 🔄 Préparation terminée ; reste `run_data_agent` et l'envoi vers MinIO | ____/____/____ |
 | 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
 | 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ☐ | ____/____/____ |
 | 3 | Agent Training + MLflow | M1 | Agent Data | ☐ | ____/____/____ |
@@ -95,7 +95,7 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
+| Date | 27/11/2026 |
 | Branche | `feature/data-validation` |
 | Objectif | Obtenir un `.venv` fonctionnel avec toutes les dépendances installées |
 | Problème constaté | Le `.venv` pointait vers `C:\Users\agbod\AppData\Local\Programs\Python\Python311\python.exe`, qui n'existait plus ; le venv avait été créé dans un autre dossier avant le déplacement du projet. |
@@ -138,13 +138,22 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
-| Colonnes supprimées (fuite de données) | `duration` — justification : ______________________ |
-| Ratio train/test, seed | ______ / ______ , seed = ______ |
-| Répartition de `y` (train / test) | yes ____ % / no ____ % — yes ____ % / no ____ % |
-| SHA-256 des fichiers traités | train : ______________ · test : ______________ |
-| Chemin du fichier de métadonnées | ______________________ |
-| Statut | ☐ |
+| Date | 28/11/2026 (A-3.1) et 03/12/2026 (A-3.2) |
+| Fichiers créés (A-3.1) | `src/data/data_preparation.py`, `tests/test_data_preparation.py` |
+| Nettoyage | 45 211 lignes avant → 45 211 après · 0 doublon supprimé |
+| Colonnes supprimées (fuite de données) | `duration` — connue seulement après l'appel, alors que la prédiction se fait avant |
+| Ratio train/test, seed | 80 % / 20 %, seed = 42, stratifié sur `y` |
+| Taille train / test | 36 168 × 16 / 9 043 × 16 |
+| Répartition de `y` (train / test) | train : yes 11,70 % (4 231) / no 88,30 % (31 937) — test : yes 11,70 % (1 058) / no 88,30 % (7 985) |
+| Fichiers modifiés (A-3.2) | `src/data/data_preparation.py` (ajout de `prepare_dataset` et d'une CLI), `tests/test_data_preparation.py` (4 tests) |
+| Commande | `python -m src.data.data_preparation` |
+| Dossier produit | `artifacts/data/d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d/` |
+| Fichiers produits | `train.csv` (2 828 078 octets), `test.csv` (707 274 octets), `metadata.json` (1 692 octets), `data_report.json` (628 octets) |
+| SHA-256 des fichiers traités | train : `fd0c6897737355d9b581dc3c12dc1ac2bad946294b22f6899a82f1955953e2a5` · test : `2c6ecacff6870c64150840d82bf096b39343ab0286c4b25f8dd6b5d86830d5f3` |
+| Vérification indépendante | `Get-FileHash` sur `train.csv` → empreinte identique |
+| Chemin du fichier de métadonnées | `artifacts/data/<sha256>/metadata.json` (destination MinIO prévue : `datasets/processed/<sha256>/`) |
+| Tests A-3.2 | 11 passed (`test_data_preparation.py`) · suite complète : 33 passed |
+| Statut | ✅ Validé |
 
 #### Étape A-4 — Agent Training + MLflow
 
@@ -232,14 +241,16 @@ Modifications apportées au contrat après discussion :
 
 | # | Date | Décision | Alternatives envisagées | Justification | Décidé par |
 |---|---|---|---|---|---|
-| D1 | ____/____/____ | Valeurs `unknown` conservées comme catégorie | Imputation, suppression des lignes | Information réelle (ex. client jamais contacté pour `poutcome` à 81,75 %), pas de perte de lignes | M1 |
-| D2 | ____/____/____ | Exclusion de `duration` | La conserver | Connue seulement après l'appel → fuite de données | ______ |
+| D1 | 27/11/2026 | Valeurs `unknown` conservées comme catégorie | Imputation, suppression des lignes | Information réelle (ex. client jamais contacté pour `poutcome` à 81,75 %), pas de perte de lignes | M1 |
+| D2 | 28/11/2026 | Exclusion de `duration` | La conserver | Connue seulement après l'appel → fuite de données | M1 |
 | D3 | ____/____/____ | Python 3.11 sur tous les PC | Autres versions | Compatibilité des dépendances, reproductibilité | ______ |
 | D4 | 28/11/2026 | Lignes dupliquées signalées en avertissement (non bloquant), supprimées au nettoyage | Erreur bloquante ; ne pas vérifier | Un doublon n'empêche pas d'utiliser le dataset ; il risque en revanche une fuite train/test, d'où sa suppression avant le split | M1 |
 | D5 | 28/11/2026 | Version du dataset = SHA-256 du fichier brut, lu en binaire | Numéro de version manuel, date | Identifiant unique, reproductible, vérifiable par un outil indépendant (`Get-FileHash`) | M1 |
-| D6 | | | | | | |
-
----
+| D6 | 28/11/2026 | Split stratifié 80/20, seed 42 | Split aléatoire simple | Classe `yes` minoritaire (11,70 %) : même proportion dans train et test ; seed fixe = reproductible | M1 |
+| D7 | 28/11/2026 | Aucun encodage ni normalisation avant le split | Encoder tout le dataset avant le split | Éviter que des statistiques du jeu de test influencent l'entraînement | M1 |
+| D8 | 03/12/2026 | CSV préparés : séparateur `,`, UTF-8, fins de ligne LF imposées | Format par défaut de pandas (CRLF sous Windows) | Même SHA-256 sous Windows et sous Linux | M1 |
+| D9 | 03/12/2026 | Données hors de Git (`artifacts/` ignoré), seul le SHA-256 est tracé | Commiter les CSV | Le stockage des données est le rôle de MinIO | M1 |
+| D10 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -247,7 +258,7 @@ Modifications apportées au contrat après discussion :
 |---|---|---|---|---|---|---|
 | P1 | ____/____/____ | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
 | P2 | 27/11/2026 | M1 | `git commit` refusé : « Author identity unknown » ; le push affichait « Everything up-to-date » sans rien envoyer | Aucun `user.name` / `user.email` configuré dans Git sur le PC A | Configuration de l'identité avec `git config --global`, puis nouveau commit (`6a75d22`) | ______ |
-| P3 | | | | | | |
+| P3 | 28/11/2026 | M1 | `test_duplicate_rows_detected` en échec (`assert 0 == 1`) | Fichier modifié dans VS Code mais non enregistré : Python exécutait l'ancienne version | Enregistrement (Ctrl+S) puis relance des tests : 22 passed | ______ |
 
 ---
 
@@ -255,7 +266,7 @@ Modifications apportées au contrat après discussion :
 
 | PR # | Branche source → cible | Contenu | Relue par | Tests CI | Fusionnée le |
 |---|---|---|---|---|---|
-| #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 (en attente) | ☐ (pas encore de CI) | ____/____/____ |
+| #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 | ☐ (pas encore de CI) | ____/____/____ |
 | | `feature/minio-setup` → `main` | | | ☐ | |
 | | `feature/qa-dashboard` → `main` | | | ☐ | |
 
