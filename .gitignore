@@ -29,3 +29,10 @@ mlruns/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Regles ajoutees (MinIO / Docker)
+mlartifacts/
+/models/
+logs/
+*.log
+minio-data/
