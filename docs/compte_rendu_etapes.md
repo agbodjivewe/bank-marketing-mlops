@@ -49,7 +49,7 @@
 | 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | 🔄 Préparation terminée ; reste `run_data_agent` et l'envoi vers MinIO | ____/____/____ |
 | 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
 | 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ☐ | ____/____/____ |
-| 3 | Agent Training + MLflow | M1 | Agent Data | ☐ | ____/____/____ |
+| 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
 | 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
 | 5 | Streamlit + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
@@ -153,20 +153,24 @@ Modifications apportées au contrat après discussion :
 | Vérification indépendante | `Get-FileHash` sur `train.csv` → empreinte identique |
 | Chemin du fichier de métadonnées | `artifacts/data/<sha256>/metadata.json` (destination MinIO prévue : `datasets/processed/<sha256>/`) |
 | Tests A-3.2 | 11 passed (`test_data_preparation.py`) · suite complète : 33 passed |
+| Hash du commit | `5f2b1fc` |
 | Statut | ✅ Validé |
 
 #### Étape A-4 — Agent Training + MLflow
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
-| Modèles comparés | ______________________________________________ |
-| Prétraitement (numérique / catégoriel) | ______________________________________________ |
-| Gestion du déséquilibre de classes | ______________________________________________ |
+| Date | 07/12/2026 (A-4.1) |
+| Fichiers créés (A-4.1) | `src/models/__init__.py`, `src/models/model_pipeline.py`, `tests/test_model_pipeline.py` |
+| Modèles comparés | A-4.1 : baseline (classe majoritaire), régression logistique |
+| Méthode de comparaison | Validation croisée stratifiée à 5 parties sur `train.csv`, seed 42 ; `test.csv` non utilisé |
+| Prétraitement (numérique / catégoriel) | `StandardScaler` / `OneHotEncoder(handle_unknown="ignore")`, dans un Pipeline scikit-learn |
+| Gestion du déséquilibre de classes | `class_weight="balanced"` |
+| Tests A-4.1 | 4 nouveaux tests · suite complète : 37 passed (16 avertissements SciPy non bloquants) |
 | MLflow run_id retenu | ______________ |
 | SHA-256 du modèle | ______________ |
 | Reproductibilité vérifiée (2 runs identiques) | ☐ Oui ☐ Non — écart : ______ |
-| Statut | ☐ |
+| Statut | 🔄 A-4.1 validée |
 
 ### Membre 2 — PC B
 
@@ -199,10 +203,12 @@ Modifications apportées au contrat après discussion :
 
 ## 5. Résultats expérimentaux (à remplir uniquement avec des valeurs mesurées)
 
+Moyennes en validation croisée (5 parties) sur `train.csv`, seuil de décision par défaut. Ce ne sont pas les scores finaux sur `test.csv`.
+
 | Modèle | run_id MLflow | F1 | Precision | Recall | PR-AUC | ROC-AUC | Balanced accuracy | Seuil de décision |
 |---|---|---|---|---|---|---|---|---|
-| Baseline (ex. classe majoritaire) | | | | | | | | |
-| ______________ | | | | | | | | |
+| Baseline (classe majoritaire) | — | 0,000 | 0,000 | 0,000 | 0,117 | 0,500 | 0,500 | 0,5 |
+| Régression logistique | — | 0,3726 | 0,2660 | 0,6218 | 0,3985 | 0,7637 | 0,6972 | 0,5 |
 | ______________ | | | | | | | | |
 
 ### Analyse d'équité
@@ -250,13 +256,14 @@ Modifications apportées au contrat après discussion :
 | D7 | 28/11/2026 | Aucun encodage ni normalisation avant le split | Encoder tout le dataset avant le split | Éviter que des statistiques du jeu de test influencent l'entraînement | M1 |
 | D8 | 03/12/2026 | CSV préparés : séparateur `,`, UTF-8, fins de ligne LF imposées | Format par défaut de pandas (CRLF sous Windows) | Même SHA-256 sous Windows et sous Linux | M1 |
 | D9 | 03/12/2026 | Données hors de Git (`artifacts/` ignoré), seul le SHA-256 est tracé | Commiter les CSV | Le stockage des données est le rôle de MinIO | M1 |
-| D10 | | | | | |
+| D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
+| D11 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
 | # | Date | Membre | Problème | Cause identifiée | Solution appliquée | Temps perdu |
 |---|---|---|---|---|---|---|
-| P1 | ____/____/____ | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
+| P1 | 27/11/2026 | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
 | P2 | 27/11/2026 | M1 | `git commit` refusé : « Author identity unknown » ; le push affichait « Everything up-to-date » sans rien envoyer | Aucun `user.name` / `user.email` configuré dans Git sur le PC A | Configuration de l'identité avec `git config --global`, puis nouveau commit (`6a75d22`) | ______ |
 | P3 | 28/11/2026 | M1 | `test_duplicate_rows_detected` en échec (`assert 0 == 1`) | Fichier modifié dans VS Code mais non enregistré : Python exécutait l'ancienne version | Enregistrement (Ctrl+S) puis relance des tests : 22 passed | ______ |
 
@@ -266,7 +273,8 @@ Modifications apportées au contrat après discussion :
 
 | PR # | Branche source → cible | Contenu | Relue par | Tests CI | Fusionnée le |
 |---|---|---|---|---|---|
-| #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 | ☐ (pas encore de CI) | ____/____/____ |
+| #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 | ☐ (pas encore de CI) | 28/11/2026 |
+| #2 | `feature/data-validation` → `main` | SHA-256, doublons, nettoyage, split stratifié, métadonnées (33 tests) | Membre 2 (en attente) | ☐ (pas encore de CI) | |
 | | `feature/minio-setup` → `main` | | | ☐ | |
 | | `feature/qa-dashboard` → `main` | | | ☐ | |
 
