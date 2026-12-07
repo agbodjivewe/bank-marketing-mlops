@@ -160,17 +160,20 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | 07/12/2026 (A-4.1) |
+| Date | 07/12/2026 (A-4.1 et A-4.2) |
 | Fichiers créés (A-4.1) | `src/models/__init__.py`, `src/models/model_pipeline.py`, `tests/test_model_pipeline.py` |
-| Modèles comparés | A-4.1 : baseline (classe majoritaire), régression logistique |
+| Modèles comparés | A-4.1 : baseline (classe majoritaire), régression logistique · A-4.2 : Random Forest, HistGradientBoosting |
 | Méthode de comparaison | Validation croisée stratifiée à 5 parties sur `train.csv`, seed 42 ; `test.csv` non utilisé |
 | Prétraitement (numérique / catégoriel) | `StandardScaler` / `OneHotEncoder(handle_unknown="ignore")`, dans un Pipeline scikit-learn |
 | Gestion du déséquilibre de classes | `class_weight="balanced"` |
 | Tests A-4.1 | 4 nouveaux tests · suite complète : 37 passed (16 avertissements SciPy non bloquants) |
+| Tests A-4.2 | Suite complète : 37 passed · `scipy==1.17.1` fixé dans `requirements.txt` |
+| Hash du commit (A-4.1) | `7bf25cc` |
+| Écart entre les deux meilleurs modèles (A-4.2) | PR-AUC presque identique. Moyennes Random Forest / HistGradientBoosting avec 3 découpages différents : 0,4418 / 0,4447 (seed 42), 0,4423 / 0,4425 (seed 1), 0,4398 / 0,4402 (seed 2) |
 | MLflow run_id retenu | ______________ |
 | SHA-256 du modèle | ______________ |
 | Reproductibilité vérifiée (2 runs identiques) | ☐ Oui ☐ Non — écart : ______ |
-| Statut | 🔄 A-4.1 validée |
+| Statut | 🔄 A-4.1 et A-4.2 validées |
 
 ### Membre 2 — PC B
 
@@ -209,7 +212,8 @@ Moyennes en validation croisée (5 parties) sur `train.csv`, seuil de décision 
 |---|---|---|---|---|---|---|---|---|
 | Baseline (classe majoritaire) | — | 0,000 | 0,000 | 0,000 | 0,117 | 0,500 | 0,500 | 0,5 |
 | Régression logistique | — | 0,3726 | 0,2660 | 0,6218 | 0,3985 | 0,7637 | 0,6972 | 0,5 |
-| ______________ | | | | | | | | |
+| Random Forest | — | 0,4742 | 0,4369 | 0,5190 | 0,4418 | 0,7936 | 0,7152 | 0,5 |
+| HistGradientBoosting | — | 0,4495 | 0,3539 | 0,6166 | 0,4447 | 0,7973 | 0,7336 | 0,5 |
 
 ### Analyse d'équité
 

@@ -82,14 +82,23 @@ optimiste.
 
 **Mes résultats** (moyennes en validation croisée sur le train, pas encore les scores finaux)
 
-| Métrique | Baseline | Régression logistique |
-|---|---|---|
-| F1 | 0,000 | 0,373 |
-| Precision | 0,000 | 0,266 |
-| Recall | 0,000 | 0,622 |
-| PR-AUC | 0,117 | 0,399 |
-| ROC-AUC | 0,500 | 0,764 |
-| Accuracy | 0,883 | 0,755 |
+| Métrique | Baseline | Régression logistique | Random Forest | Gradient Boosting |
+|---|---|---|---|---|
+| F1 | 0,000 | 0,373 | 0,474 | 0,450 |
+| Precision | 0,000 | 0,266 | 0,437 | 0,354 |
+| Recall | 0,000 | 0,622 | 0,519 | 0,617 |
+| PR-AUC | 0,117 | 0,399 | 0,442 | 0,445 |
+| ROC-AUC | 0,500 | 0,764 | 0,794 | 0,797 |
+| Accuracy | 0,883 | 0,755 | 0,865 | 0,823 |
+
+**Random Forest et Gradient Boosting**
+La Random Forest fait la moyenne de 300 arbres de décision. Dans le Gradient Boosting, chaque arbre
+corrige les erreurs des précédents. Les deux peuvent apprendre des combinaisons de variables.
+
+**Sont-ils vraiment différents ?**
+En PR-AUC, ils sont à égalité : l'écart est de 0,003 et presque nul avec d'autres découpages. Au
+seuil de 0,5, le Gradient Boosting trouve plus de clients intéressés et la Random Forest fait moins
+d'appels inutiles. Cette différence dépend surtout du seuil de décision, qui peut être réglé.
 
 À dire à l'oral : « La régression logistique retrouve 62 % des clients intéressés. Quand elle
 conseille un appel, elle a raison environ 1 fois sur 4, contre 1 sur 9 si on appelait au hasard. »

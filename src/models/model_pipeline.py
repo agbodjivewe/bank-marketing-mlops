@@ -8,6 +8,7 @@ from typing import Dict, List, Tuple
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import make_scorer, precision_score
 from sklearn.model_selection import StratifiedKFold, cross_validate
@@ -45,9 +46,10 @@ def build_preprocessor() -> ColumnTransformer:
         [
             ("num", StandardScaler(), NUMERIC_FEATURES),
             ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL_FEATURES),
-        ]
+        ],
+        # HistGradientBoosting n'accepte pas les matrices creuses
+        sparse_threshold=0,
     )
-
 
 def build_candidates(random_state: int = DEFAULT_RANDOM_STATE) -> Dict[str, Pipeline]:
     """Retourne les modèles à comparer, chacun avec son prétraitement."""
@@ -55,6 +57,16 @@ def build_candidates(random_state: int = DEFAULT_RANDOM_STATE) -> Dict[str, Pipe
         "baseline": DummyClassifier(strategy="most_frequent"),
         "logistic_regression": LogisticRegression(
             class_weight="balanced", max_iter=1000, random_state=random_state
+        ),
+        "random_forest": RandomForestClassifier(
+            n_estimators=300,
+            min_samples_leaf=5,
+            class_weight="balanced",
+            n_jobs=-1,
+            random_state=random_state,
+        ),
+        "hist_gradient_boosting": HistGradientBoostingClassifier(
+            class_weight="balanced", random_state=random_state
         ),
     }
     return {
