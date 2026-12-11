@@ -1,0 +1,42 @@
+# Seuils du Quality Gate (contrat n°1, version 1).
+# VALEURS PROVISOIRES : à calibrer avec l'équipe une fois le vrai modèle entraîné.
+# "source" désigne un chemin dans qa_report.json, séparé par des points.
+# Les opérateurs sont entre guillemets : sans cela, YAML interprète ">" autrement.
+version: 1
+checks:
+  - name: qa_status
+    source: status
+    operator: "=="
+    threshold: success
+  - name: f1
+    source: metrics.f1
+    operator: ">="
+    threshold: 0.40
+  - name: precision
+    source: metrics.precision
+    operator: ">="
+    threshold: 0.30
+  - name: recall
+    source: metrics.recall
+    operator: ">="
+    threshold: 0.40
+  - name: pr_auc
+    source: metrics.pr_auc
+    operator: ">="
+    threshold: 0.40
+  - name: no_data_leakage
+    source: leakage_check.passed
+    operator: "=="
+    threshold: true
+  - name: no_regression
+    source: regression.passed
+    operator: "=="
+    threshold: true
+  - name: fairness_age_group
+    source: fairness.demographic_parity_difference.age_group
+    operator: "<="
+    threshold: 0.30
+  - name: fairness_marital
+    source: fairness.demographic_parity_difference.marital
+    operator: "<="
+    threshold: 0.30

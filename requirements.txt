@@ -23,5 +23,6 @@ uvicorn[standard]==0.32.0
 # Environment configuration
 python-dotenv==1.0.1
 
-# User interface
-streamlit==1.40.1
+# Quality assurance (fairness analysis, quality gate configuration)
+fairlearn==0.14.0
+pyyaml==6.0.4

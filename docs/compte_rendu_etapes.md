@@ -52,7 +52,11 @@
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
 | 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
+<<<<<<< HEAD
 | 5 | Interface React + API FastAPI (Approve/Reject) | M3 | Quality Gate | ☐ | ____/____/____ |
+=======
+| 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
+>>>>>>> origin/main
 | 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
 | 6 | FastAPI | ______ | ______ | ☐ | ____/____/____ |
 | 6 | GitHub Actions (CI/CD) | ______ | ______ | ☐ | ____/____/____ |
