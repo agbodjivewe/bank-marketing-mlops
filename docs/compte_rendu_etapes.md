@@ -52,11 +52,7 @@
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
 | 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
-<<<<<<< HEAD
-| 5 | Interface React + API FastAPI (Approve/Reject) | M3 | Quality Gate | ☐ | ____/____/____ |
-=======
 | 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
->>>>>>> origin/main
 | 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
 | 6 | FastAPI | ______ | ______ | ☐ | ____/____/____ |
 | 6 | GitHub Actions (CI/CD) | ______ | ______ | ☐ | ____/____/____ |
@@ -287,6 +283,7 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | P1 | 27/11/2026 | M1 | Erreur « No Python at … Python311\python.exe » à l'activation du `.venv` | Interpréteur de base supprimé ; venv créé dans un autre dossier puis déplacé | Réinstallation de Python 3.11 via winget, recréation du `.venv` | ______ |
 | P2 | 27/11/2026 | M1 | `git commit` refusé : « Author identity unknown » ; le push affichait « Everything up-to-date » sans rien envoyer | Aucun `user.name` / `user.email` configuré dans Git sur le PC A | Configuration de l'identité avec `git config --global`, puis nouveau commit (`6a75d22`) | ______ |
 | P3 | 28/11/2026 | M1 | `test_duplicate_rows_detected` en échec (`assert 0 == 1`) | Fichier modifié dans VS Code mais non enregistré : Python exécutait l'ancienne version | Enregistrement (Ctrl+S) puis relance des tests : 22 passed | ______ |
+| P4 | 11/12/2026 | M1 | Conflit Git sur `docs/compte_rendu_etapes.md` lors de la fusion de `main` dans `feature/data-validation`, puis marqueurs de conflit commités (commit `3d4312c`) | M1 et M3 avaient modifié la même ligne de la feuille de route ; le fichier a été enregistré avant le choix d'une version | Ligne de `main` conservée, marqueurs supprimés, nouveau commit ; vérification avec `Select-String` | ______ |
 
 ---
 
