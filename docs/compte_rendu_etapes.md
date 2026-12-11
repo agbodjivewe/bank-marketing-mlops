@@ -178,6 +178,18 @@ Modifications apportées au contrat après discussion :
 | Reproductibilité vérifiée (2 runs identiques) | ✅ Oui sur le PC A : même SHA-256 et mêmes scores. Sur une machine avec un autre nombre de cœurs, le SHA-256 peut changer (le fichier enregistre le nombre de threads) ; prédictions identiques lors d'un essai avec 4, 8 et 22 threads |
 | Statut | 🔄 Entraînement validé ; reste `run_training_agent` et l'envoi vers MinIO |
 
+#### Étape A-5 — Agents Data et Training (nœuds pour LangGraph)
+
+| Champ | Contenu |
+|---|---|
+| Date | 11/12/2026 (A-5.1) |
+| Fichiers créés | `src/agents/data_agent.py` (`run_data_agent`), `src/agents/training_agent.py` (`run_training_agent`), `tests/test_agents.py` |
+| Contrat | Chaque agent reçoit l'état partagé et renvoie seulement les champs modifiés ; en cas d'échec : `status="failed"` et un message dans `errors` (liste, réducteur d'ajout côté LangGraph) |
+| Chemins MinIO | `datasets/raw/<sha256>/bank-full.csv`, `datasets/processed/<sha256>/{train.csv,test.csv,metadata.json,data_report.json}`, `models/<run_id>/{model.joblib,training_result.json}` |
+| Tests A-5.1 | 4 passed (envoi MinIO simulé) · suite complète : 125 passed |
+| Essai avec un vrai serveur MinIO (A-5.2) | ______________ |
+| Statut | 🔄 A-5.1 validée |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -292,7 +304,7 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | PR # | Branche source → cible | Contenu | Relue par | Tests CI | Fusionnée le |
 |---|---|---|---|---|---|
 | #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 | ☐ (pas encore de CI) | 28/11/2026 |
-| #2 | `feature/data-validation` → `main` | SHA-256, doublons, nettoyage, split stratifié, métadonnées (33 tests) | Membre 2 (en attente) | ☐ (pas encore de CI) | |
+| #2 | `feature/data-validation` → `main` | Agent Data (SHA-256, doublons, nettoyage, split stratifié, métadonnées) + Agent Training (4 modèles, MLflow, `training_result.json`) ; 121 tests passent avec `main` | Membre 2 | ☐ (pas encore de CI) | 11/12/2026 (merge commit `4dd2a00`) |
 | #3 | `feature/minio-setup` → `main` | `docker-compose.yml` (MinIO), `.env.example`, `src/storage/init_buckets.py`, règles `.gitignore` | | ☐ | 07/12/2026 |
 | #4 | `feature/qa-dashboard` → `main` | Agent QA, Quality Gate (YAML), équité, approbation liée au SHA-256 ; Streamlit retiré ; versions alignées sur `requirements.txt` (fairlearn 0.14.0, pyyaml 6.0.4) | Membre 1 : modifications demandées, puis approuvée (99 tests passent avec `main`) | ☐ (pas encore de CI) | 11/12/2026 (squash, commit `d3adcff`) |
 | #5 | `feature/minio-client` → `main` | Client MinIO : `upload_file`, `download_file`, `object_exists` (`src/storage/minio_client.py`) | | ☐ | ____/____/____ |

@@ -128,6 +128,14 @@ Le modèle conseille d'appeler 77 % des 60 ans et plus, mais seulement 14 % des 
 âgés souscrivent vraiment plus souvent (33 % contre 10 %), mais le modèle amplifie cet écart. Lors
 d'un essai, le Quality Gate a donc refusé le modèle.
 
+**Mes agents (Data et Training)**
+Ce sont deux fonctions que LangGraph appelle à tour de rôle. Chacune reçoit l'état partagé du
+pipeline, fait son travail, envoie ses fichiers dans MinIO et renvoie seulement ce qu'elle a changé.
+En cas d'erreur, elle ne plante pas : elle renvoie `status="failed"`, et le graphe s'arrête.
+L'Agent Training vérifie que le modèle a été entraîné sur le dataset annoncé (même SHA-256).
+Les tests remplacent MinIO par une fausse fonction d'envoi : on vérifie quoi est envoyé et où,
+sans serveur.
+
 ## 5. Questions possibles du professeur
 
 **Pourquoi ne pas utiliser l'accuracy ?**
