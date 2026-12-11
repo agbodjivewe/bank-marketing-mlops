@@ -52,7 +52,7 @@
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
 | 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
-| 5 | Streamlit + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
+| 5 | Interface React + API FastAPI (Approve/Reject) | M3 | Quality Gate | ☐ | ____/____/____ |
 | 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
 | 6 | FastAPI | ______ | ______ | ☐ | ____/____/____ |
 | 6 | GitHub Actions (CI/CD) | ______ | ______ | ☐ | ____/____/____ |
@@ -273,7 +273,8 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | D9 | 03/12/2026 | Données hors de Git (`artifacts/` ignoré), seul le SHA-256 est tracé | Commiter les CSV | Le stockage des données est le rôle de MinIO | M1 |
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
 | D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
-| D12 | | | | | |
+| D12 | 09/12/2026 | Interface de supervision et d'approbation en React (dossier `frontend/`), via une API FastAPI qui réutilise `src/qa/approval.py` ; Streamlit conservé tant que React n'est pas validé | Garder Streamlit (cité par le sujet) | Accord des 3 membres le 09/12/2026. Les règles d'approbation restent côté serveur : le navigateur ne peut pas les contourner. À confirmer auprès du professeur ; ajoute Node.js à installer | Équipe |
+| D13 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -291,8 +292,9 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 |---|---|---|---|---|---|
 | #1 | `feature/data-validation` → `main` | Module de validation, 17 tests, requirements.txt corrigé, .gitignore, compte rendu | Membre 2 | ☐ (pas encore de CI) | 28/11/2026 |
 | #2 | `feature/data-validation` → `main` | SHA-256, doublons, nettoyage, split stratifié, métadonnées (33 tests) | Membre 2 (en attente) | ☐ (pas encore de CI) | |
-| | `feature/minio-setup` → `main` | | | ☐ | |
-| | `feature/qa-dashboard` → `main` | | | ☐ | |
+| #3 | `feature/minio-setup` → `main` | `docker-compose.yml` (MinIO), `.env.example`, `src/storage/init_buckets.py`, règles `.gitignore` | | ☐ | 07/12/2026 |
+| #4 | `feature/qa-dashboard` → `main` | Agent QA, Quality Gate (YAML), équité, approbation liée au SHA-256 ; Streamlit retiré ; versions alignées sur `requirements.txt` (fairlearn 0.14.0, pyyaml 6.0.4) | Membre 1 : modifications demandées, puis approuvée (99 tests passent avec `main`) | ☐ (pas encore de CI) | 11/12/2026 (squash, commit `d3adcff`) |
+| #5 | `feature/minio-client` → `main` | Client MinIO : `upload_file`, `download_file`, `object_exists` (`src/storage/minio_client.py`) | | ☐ | ____/____/____ |
 
 ---
 
