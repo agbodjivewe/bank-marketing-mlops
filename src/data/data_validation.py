@@ -94,6 +94,7 @@ class ValidationResult:
     missing_columns: List[str] = field(default_factory=list)
     duplicate_columns: List[str] = field(default_factory=list)
     unknown_values: Dict[str, int] = field(default_factory=dict)
+    duplicate_rows: int = 0
 
     @property
     def is_valid(self) -> bool:
@@ -124,6 +125,8 @@ class ValidationResult:
             "missing_columns": list(self.missing_columns),
             "duplicate_columns": list(self.duplicate_columns),
             "unknown_values": dict(self.unknown_values),
+            "duplicate_rows": self.duplicate_rows,
+            
         }
 
     def summary(self) -> str:
@@ -139,6 +142,7 @@ class ValidationResult:
             f"Statut global          : {status_symbol} ({self.status})",
             f"Dimensions             : {self.n_rows} ligne(s) x {self.n_cols} colonne(s)",
             f"Valeurs manquantes NaN : {self.total_missing}",
+            f"Lignes dupliquees      : {self.duplicate_rows}",
             f"Erreurs bloquantes     : {len(self.errors)}",
             f"Avertissements         : {len(self.warnings)}",
         ]
@@ -419,7 +423,16 @@ def validate_dataframe(
         errors.append(
             f"Valeurs manquantes (NaN) détectées dans {len(missing_values)} colonne(s) : {missing_values}"
         )
-
+    # 5 bis. Détection des lignes entièrement dupliquées (non bloquant)
+    duplicate_rows = 0
+    if not duplicate_cols:
+        duplicate_rows = int(df.duplicated().sum())
+        if duplicate_rows > 0:
+            pct = duplicate_rows / n_rows * 100
+            warnings.append(
+                f"{duplicate_rows} ligne(s) entièrement dupliquée(s) détectée(s) ({pct:.2f}%). "
+                "Elles seront supprimées lors du nettoyage."
+            )
     # 6. Vérification des colonnes numériques
     for col in numeric_columns:
         if col in existing_cols_set and col not in duplicate_cols:
@@ -505,6 +518,7 @@ def validate_dataframe(
         missing_columns=missing_columns,
         duplicate_columns=duplicate_cols,
         unknown_values=unknown_values,
+        duplicate_rows=duplicate_rows,
     )
 
 

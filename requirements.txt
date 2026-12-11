@@ -3,6 +3,7 @@
 pandas==2.2.3
 numpy==2.1.3
 scikit-learn==1.5.2
+scipy==1.17.1
 matplotlib==3.11.2
 joblib==1.4.2
 
@@ -22,8 +23,12 @@ uvicorn[standard]==0.32.0
 # Environment configuration
 python-dotenv==1.0.1
 
-# User interface
+# User interface (temporary, until React interface is validated)
 streamlit==1.40.1
 
 # Workflow orchestration
 langgraph==1.3.2
+
+# Quality assurance (fairness analysis, quality gate configuration)
+fairlearn==0.14.0
+pyyaml==6.0.4
