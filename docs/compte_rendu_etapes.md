@@ -194,16 +194,82 @@ Modifications apportées au contrat après discussion :
 
 ### Membre 3 — PC C
 
-#### Étape C-___ — ______________________
+#### Étape C-1 — Environnement, branche et dépendances du PC C
 
 | Champ | Contenu |
 |---|---|
-| Date | ____/____/____ |
-| Objectif | ______________________________________________ |
-| Fichiers créés / modifiés | ______________________________________________ |
-| Commandes exécutées | ______________________________________________ |
-| Résultat obtenu | ______________________________________________ |
-| Statut | ☐ |
+| Date | 12/11/2026 |
+| Objectif | Disposer d'un environnement Python 3.11 isolé et d'une branche de travail |
+| Fichiers créés / modifiés | `.venv/` (ignoré par Git), branche `feature/qa-dashboard` |
+| Commandes exécutées | `py -3.11 -m venv .venv`, activation, `python -m pip install` des bibliothèques de la partie QA, `python -m pip check` |
+| Résultat obtenu | Python 3.11.7 ; `pip check` : « No broken requirements found » ; importation des bibliothèques vérifiée ; branche poussée sur GitHub |
+| Statut | ✅ Validé |
+
+#### Étape C-2 — Modules de contrôle, Quality Gate, approbation et Agent QA
+
+| Champ | Contenu |
+|---|---|
+| Date | 12/11/2026 au 17/11/2026 |
+| Objectif | Mesurer un modèle (métriques, fuite de données, régression, équité), décider PASS/FAIL de façon déclarative et lier l'approbation humaine au SHA-256 du modèle |
+| Fichiers créés / modifiés | `src/qa/` (`metrics`, `leakage`, `fairness`, `regression`, `quality_gate`, `approval`), `src/agents/qa_agent.py`, `config/quality_gate.yaml`, `docs/contracts/qa_report.md`, `tests/qa/` |
+| Commandes exécutées | `python -m pytest tests\qa -v` à chaque étape |
+| Résultat obtenu | Tests unitaires passants sur des données simulées (décompte aux versions de l'équipe : voir C-3). Seuils du Quality Gate provisoires. Aucun résultat sur le vrai modèle |
+| Statut | ✅ Validé |
+
+#### Étape C-3 — Alignement sur les versions de l'équipe et PR #4
+
+| Champ | Contenu |
+|---|---|
+| Date | 11/12/2026 |
+| Objectif | Vérifier que le code fonctionne avec les versions de `requirements.txt` et intégrer la partie QA dans `main` |
+| Fichiers créés / modifiés | `requirements.txt` (ajout de `fairlearn==0.14.0` et `pyyaml==6.0.4`), branche `feature/qa-dashboard` |
+| Commandes exécutées | Fusion de `main` dans la branche, résolution du conflit, environnement séparé installé avec `python -m pip install -r requirements.txt`, `python -m pip check`, `python -m pytest -q` |
+| Résultat obtenu | `pip check` sans conflit ; 99 tests passent (82 dans `tests/qa`) ; PR #4 fusionnée le 11/12/2026 (voir section 8) |
+| Statut | ✅ Validé |
+
+#### Étape C-4 — API FastAPI de la partie QA
+
+| Champ | Contenu |
+|---|---|
+| Date | 11/12/2026 |
+| Objectif | Exposer la liste des runs, leur détail et la décision humaine, en appelant les fonctions Python existantes |
+| Fichiers créés / modifiés | `src/api/__init__.py`, `src/api/main.py`, `src/api/qa_routes.py`, `tests/qa/test_api.py` |
+| Commandes exécutées | `python -m pytest -q`, `python -m uvicorn src.api.main:app --port 8000`, `Invoke-RestMethod http://localhost:8000/api/runs` |
+| Résultat obtenu | 8 tests de l'API passent ; 129 tests passent au total aux versions de `requirements.txt`. `GET /api/runs` : 200 ; run inexistant : 404 ; identifiant invalide : 400 (observés dans le journal d'uvicorn). `httpx`, nécessaire à `TestClient`, est déjà installé indirectement par `langgraph` (version 0.29.0) : aucun ajout à `requirements.txt` |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+
+#### Étape C-5 — Frontend React
+
+| Champ | Contenu |
+|---|---|
+| Date | 11/12/2026 au 12/12/2026 |
+| Objectif | Interface de supervision : liste des runs, détail d'un run, formulaire Approuver / Rejeter |
+| Fichiers créés / modifiés | `frontend/` (Vite, React, TypeScript : `App.tsx`, `RunDetail.tsx`, `RunDetail.css`, `api.ts`, `format.ts`, `types.ts`), `src/dashboard/demo.py` (quatrième run de démonstration `demo-en-attente`) |
+| Commandes exécutées | `npm run build`, `npm run lint`, `npm run dev` avec l'API lancée |
+| Résultat obtenu | Build réussi (21 modules), lint : 0 avertissement, 0 erreur. Liste et détail vérifiés à l'écran sur les runs de démonstration (données simulées). Boutons vérifiés : Approuver grisé sur un run refusé par le gate, Rejeter exige un nom et un commentaire. Approbation enregistrée depuis le formulaire sur `demo-en-attente` : `approval.json` avec `verdict: APPROVED` et le SHA-256 propre au modèle de ce run |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+
+#### Étape C-6 — Tests du frontend
+
+| Champ | Contenu |
+|---|---|
+| Date | 12/12/2026 |
+| Objectif | Tester le formulaire : Approuver désactivé hors EN_ATTENTE, bandeau de démonstration, commentaire exigé pour un rejet, contenu de l'envoi, erreur du serveur |
+| Fichiers créés / modifiés | `frontend/src/RunDetail.test.tsx`, `frontend/src/test-setup.ts`, `frontend/vite.config.ts`, `frontend/package.json`, `frontend/package-lock.json` |
+| Commandes exécutées | `npm install --save-dev vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event`, `npm test` |
+| Résultat obtenu | 8 tests passent (Vitest 5.1.2, jsdom, React Testing Library) ; le build et le lint restent propres |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+
+#### Étape C-7 — README
+
+| Champ | Contenu |
+|---|---|
+| Date | 12/12/2026 |
+| Objectif | Documenter comment lancer l'interface et l'API |
+| Fichiers créés / modifiés | `README.md` |
+| Commandes exécutées | Les commandes décrites sont celles exécutées aux étapes C-4 à C-6 |
+| Résultat obtenu | Section « Lancer l'interface de supervision » ajoutée : prérequis, démonstration, API, frontend, routes, configuration, tests, limites |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
 
 ---
 
@@ -274,7 +340,7 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
 | D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
 | D12 | 09/12/2026 | Interface de supervision et d'approbation en React (dossier `frontend/`), via une API FastAPI qui réutilise `src/qa/approval.py` ; Streamlit conservé tant que React n'est pas validé | Garder Streamlit (cité par le sujet) | Accord des 3 membres le 09/12/2026. Les règles d'approbation restent côté serveur : le navigateur ne peut pas les contourner. À confirmer auprès du professeur ; ajoute Node.js à installer | Équipe |
-| D13 | | | | | |
+| D13 | 12/12/2026 | Le professeur a donné son accord pour l'interface React ; le code Streamlit est retiré de `main` (PR #4). `streamlit==1.40.1` reste dans `requirements.txt`, marqué temporaire | Conserver Streamlit tant que React n'est pas validé (D12) | Accord du professeur pour React, communiqué par M3. Le retrait de la dépendance dans `requirements.txt`, fichier partagé, reste à décider par l'équipe | Équipe |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -284,7 +350,10 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | P2 | 27/11/2026 | M1 | `git commit` refusé : « Author identity unknown » ; le push affichait « Everything up-to-date » sans rien envoyer | Aucun `user.name` / `user.email` configuré dans Git sur le PC A | Configuration de l'identité avec `git config --global`, puis nouveau commit (`6a75d22`) | ______ |
 | P3 | 28/11/2026 | M1 | `test_duplicate_rows_detected` en échec (`assert 0 == 1`) | Fichier modifié dans VS Code mais non enregistré : Python exécutait l'ancienne version | Enregistrement (Ctrl+S) puis relance des tests : 22 passed | ______ |
 | P4 | 11/12/2026 | M1 | Conflit Git sur `docs/compte_rendu_etapes.md` lors de la fusion de `main` dans `feature/data-validation`, puis marqueurs de conflit commités (commit `3d4312c`) | M1 et M3 avaient modifié la même ligne de la feuille de route ; le fichier a été enregistré avant le choix d'une version | Ligne de `main` conservée, marqueurs supprimés, nouveau commit ; vérification avec `Select-String` | ______ |
-
+| P5 | 09/12/2026 | M3 | `Activate.ps1` refusé : « l'exécution de scripts est désactivée sur ce système » | Politique d'exécution PowerShell par défaut : tous les niveaux étaient `Undefined` | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` (limité au compte utilisateur) | ______ |
+| P6 | 11/12/2026 | M3 | `uvicorn --reload` : « [WinError 10013] … accès à un socket interdit » (constaté dans l'historique du terminal) | Cause non identifiée : le port 8000 n'était ni utilisé (`netstat`) ni réservé par Windows (plages exclues). Sans `--reload`, l'API démarre normalement | README : commande sans `--reload`, la seule vérifiée | ______ |
+| P7 | 11/12/2026 | M3 | PR #4 en conflit avec `main` sur `requirements.txt` | Fichier rempli des deux côtés à partir d'une base vide | `main` fusionné dans la branche ; version de `main` conservée, puis ajout de `fairlearn==0.14.0` et `pyyaml==6.0.4` ; 99 tests passent aux versions de l'équipe | ______ |
+| P8 | 11/12/2026 | M3 | Environnement local (pandas 3.1.1, scikit-learn 1.9.1) différent de `requirements.txt` (pandas 2.2.3, scikit-learn 1.5.2) | Dépendances installées sans versions fixées au départ | Second environnement installé avec `requirements.txt` ; tests rejoués : `pip check` sans conflit, 99 passent | ______ |
 ---
 
 ## 8. Pull Requests et intégration
@@ -309,7 +378,11 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 
 ## 10. Limites connues du système
 
-- ______________________________________________________________
+- Interface de supervision (membre 3) : le nom de l'approbateur est saisi à la main, sans authentification. Une décision est définitive pour un run : pour la changer, il faut un nouveau run.
+- Le Quality Gate utilise des seuils provisoires (`config/quality_gate.yaml`), à calibrer avec les résultats réels. Il juge l'équité sur l'écart de taux de sélection, sans tenir compte des groupes signalés « trop petits ».
+- Les runs de démonstration utilisent des données simulées : ils ne présentent aucun résultat réel sur Bank Marketing.
+- L'API de la partie QA lit un dossier local (`QA_REPORTS_DIR`) ; la lecture depuis MinIO n'est pas encore implémentée.
+- Les tests du frontend simulent le serveur ; les règles d'approbation sont testées côté API (`tests/qa/test_api.py`).
 - ______________________________________________________________
 
 ---
