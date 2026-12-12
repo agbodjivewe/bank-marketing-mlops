@@ -8,6 +8,7 @@ import pytest
 
 from src.data.data_preparation import prepare_dataset
 from src.data.data_versioning import compute_sha256
+from src.models.group_thresholds import GroupThresholdClassifier
 from src.models.train import evaluate, train_model
 from tests.test_data_preparation import make_bank_df
 
@@ -47,3 +48,23 @@ def test_modified_data_is_rejected(data_dir: Path, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="SHA-256"):
         train_model(data_dir, output_dir=tmp_path / "models")
     assert not (tmp_path / "models").exists()
+
+def test_decision_policy_is_recorded_and_applied(data_dir: Path, tmp_path: Path) -> None:
+    result = train_model(data_dir, output_dir=tmp_path / "models")
+    policy = result["decision_policy"]
+    model = joblib.load(tmp_path / "models" / result["mlflow_run_id"] / "model.joblib")
+
+    assert policy["type"] in {"per_group_threshold", "single_threshold"}
+    if policy["type"] == "per_group_threshold":
+        assert isinstance(model, GroupThresholdClassifier)
+        assert model.thresholds == policy["thresholds"]
+        assert policy["cv_oof_metrics"]["selection_gap"] <= policy["constraints"]["max_selection_gap"]
+    else:
+        assert not isinstance(model, GroupThresholdClassifier)
+
+
+def test_group_thresholds_can_be_disabled(data_dir: Path, tmp_path: Path) -> None:
+    result = train_model(data_dir, output_dir=tmp_path / "models", group_thresholds=False)
+    model = joblib.load(tmp_path / "models" / result["mlflow_run_id"] / "model.joblib")
+    assert result["decision_policy"]["type"] == "single_threshold"
+    assert not isinstance(model, GroupThresholdClassifier)

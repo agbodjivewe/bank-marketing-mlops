@@ -11,6 +11,7 @@ from typing import Any, Dict, Union
 import joblib
 import mlflow
 import pandas as pd
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.metrics import (
     average_precision_score,
     balanced_accuracy_score,
@@ -22,10 +23,22 @@ from sklearn.metrics import (
 
 from src.data.data_preparation import DEFAULT_RANDOM_STATE
 from src.data.data_versioning import compute_sha256
+from src.models.group_thresholds import (
+    DEFAULT_THRESHOLD,
+    GROUP_FEATURE,
+    MAX_SELECTION_GAP,
+    MIN_F1,
+    MIN_PRECISION,
+    MIN_RECALL,
+    GroupThresholdClassifier,
+    search_group_thresholds,
+)
 from src.models.model_pipeline import build_candidates, compare_models, split_features_target
+from src.qa.fairness import age_to_group
 
 SELECTION_METRIC = "pr_auc"
 EXPERIMENT_NAME = "bank-marketing"
+CV_SPLITS = 5
 
 
 def load_verified_data(data_dir: Path) -> Dict[str, Any]:
@@ -55,12 +68,52 @@ def evaluate(model: Any, df: pd.DataFrame) -> Dict[str, float]:
     }
 
 
+def choose_decision_policy(
+    pipeline: Any, X_train: pd.DataFrame, y_train: pd.Series, random_state: int
+) -> Dict[str, Any]:
+    """Choisit les seuils par tranche d'âge sur des prédictions hors-pli du train.
+
+    Chaque client du train est prédit par un modèle qui ne l'a pas vu
+    (validation croisée) : le test n'intervient pas dans ce choix.
+    """
+    cv = StratifiedKFold(n_splits=CV_SPLITS, shuffle=True, random_state=random_state)
+    proba = cross_val_predict(pipeline, X_train, y_train, cv=cv, method="predict_proba")[:, 1]
+    found = search_group_thresholds(y_train, proba, age_to_group(X_train[GROUP_FEATURE].to_numpy()))
+    constraints = {
+        "max_selection_gap": MAX_SELECTION_GAP,
+        "min_precision": MIN_PRECISION,
+        "min_recall": MIN_RECALL,
+        "min_f1": MIN_F1,
+    }
+    if found is None:
+        return {
+            "type": "single_threshold",
+            "threshold": DEFAULT_THRESHOLD,
+            "reason": "aucune combinaison de seuils par groupe ne respecte les contraintes",
+            "constraints": constraints,
+        }
+    return {
+        "type": "per_group_threshold",
+        "feature": GROUP_FEATURE,
+        "groups_definition": "src.qa.fairness.age_to_group",
+        "thresholds": found["thresholds"],
+        "default_threshold": DEFAULT_THRESHOLD,
+        "constraints": constraints,
+        "cv_oof_metrics": {k: found[k] for k in ("f1", "precision", "recall", "selection_gap")},
+    }
+
+
 def train_model(
     data_dir: Union[str, Path],
     output_dir: Union[str, Path] = "artifacts/models",
     random_state: int = DEFAULT_RANDOM_STATE,
+    group_thresholds: bool = True,
 ) -> Dict[str, Any]:
-    """Compare les modèles, entraîne le meilleur et enregistre le résultat."""
+    """Compare les modèles, entraîne le meilleur et enregistre le résultat.
+
+    group_thresholds : si True, cherche un seuil de décision par tranche d'âge
+    (voir src/models/group_thresholds.py) ; sinon seuil unique de 0,5.
+    """
     data = load_verified_data(Path(data_dir))
     files = data["metadata"]["files"]
 
@@ -75,12 +128,24 @@ def train_model(
                 mlflow.log_metrics({f"cv_{k}": v for k, v in cv_results[name].items()})
         best_name = str(cv_results.loc[SELECTION_METRIC].idxmax())
 
-        # 2. Entraînement sur tout le train, puis évaluation sur le test
+        # 2. Seuils de décision, choisis eux aussi sur le train uniquement
         X_train, y_train = split_features_target(data["train"])
-        model = build_candidates(random_state)[best_name].fit(X_train, y_train)
+        if group_thresholds:
+            policy = choose_decision_policy(
+                build_candidates(random_state)[best_name], X_train, y_train, random_state
+            )
+        else:
+            policy = {"type": "single_threshold", "threshold": DEFAULT_THRESHOLD,
+                      "reason": "seuils par groupe désactivés"}
+
+        # 3. Entraînement sur tout le train, puis évaluation sur le test
+        pipeline = build_candidates(random_state)[best_name].fit(X_train, y_train)
+        model: Any = pipeline
+        if policy["type"] == "per_group_threshold":
+            model = GroupThresholdClassifier(pipeline, policy["thresholds"])
         test_metrics = evaluate(model, data["test"])
 
-        # 3. Sauvegarde du modèle et de sa fiche
+        # 4. Sauvegarde du modèle et de sa fiche
         out_dir = Path(output_dir) / run.info.run_id
         out_dir.mkdir(parents=True)
         model_path = out_dir / "model.joblib"
@@ -97,9 +162,10 @@ def train_model(
             "random_state": random_state,
             "hyperparameters": {
                 k: v if isinstance(v, (int, float, str, bool, type(None))) else str(v)
-                for k, v in model.named_steps["model"].get_params().items()
+                for k, v in pipeline.named_steps["model"].get_params().items()
             },
             "cv_metrics": {k: float(v) for k, v in cv_results[best_name].items()},
+            "decision_policy": policy,
             "test_metrics": test_metrics,
         }
         (out_dir / "training_result.json").write_text(
@@ -110,6 +176,13 @@ def train_model(
             {k: result[k] for k in ("model_name", "dataset_sha256", "selection_metric", "random_state")}
         )
         mlflow.set_tag("model_sha256", result["model_sha256"])
+        mlflow.set_tag("decision_policy", policy["type"])
+        if policy["type"] == "per_group_threshold":
+            # MLflow n'accepte pas "<" ni "+" dans un nom : "<30" -> "lt30", "60+" -> "60plus"
+            mlflow.log_params({
+                "threshold_age_" + g.replace("<", "lt").replace("+", "plus"): t
+                for g, t in policy["thresholds"].items()
+            })
         mlflow.log_metrics({f"test_{k}": v for k, v in test_metrics.items()})
         mlflow.log_artifacts(str(out_dir))
     return result
