@@ -192,6 +192,27 @@ Modifications apportées au contrat après discussion :
 | Preuve visuelle | Capture de la console MinIO (http://localhost:9001, Object Browser, 12/12/2026) : `datasets` 5 objets (7,8 MiB), `models` 2 objets (263,6 KiB), `reports` 0 objet. À joindre au rapport (annexe) |
 | Statut | ✅ A-5.1 et A-5.2 validées ; reste le branchement dans LangGraph (membre 2) |
 
+#### Étape A-4.4 — Équité selon l'âge (analyse exploratoire)
+
+| Champ | Contenu |
+|---|---|
+| Date | 12/12/2026 |
+| Problème | Quality Gate en FAIL : écart de taux de sélection entre tranches d'âge (parité démographique) 0,635 > 0,30 |
+| Méthode | Choix fait uniquement sur des prédictions hors-pli (validation croisée 5 parties sur `train.csv`, seed 42), mesure avec `compute_fairness` du membre 3. Règle figée **avant** de regarder le test, puis **une seule** évaluation sur `test.csv` |
+| Constat 1 : limite naturelle | Même des prédictions parfaites ont un écart de **0,244** sur le train, car les taux réels de souscription diffèrent (60+ : 33,7 %, 45-59 : 9,3 %). Le seuil de 0,30 ne laisse que 0,06 de marge |
+| Constat 2 : seuil unique | Aucun seuil unique ne respecte toutes les règles. Exemples hors-pli : `balanced` + seuil 0,80 → écart 0,352, recall 0,351 ; sans pondération + seuil 0,40 → écart 0,307, recall 0,327 |
+| Constat 3 : retirer `age` | Écart 0,516 (seuil 0,5) : l'âge se retrouve dans d'autres variables (`job=retired`, `marital`…) |
+| Constat 4 : `ThresholdOptimizer` (fairlearn) | Parité démographique : écart 0,014 mais F1 0,372 et precision 0,262 (sous les seuils du Gate). Prédictions aléatoires, pas de `predict_proba` |
+| Piste retenue | **Un seuil de décision par tranche d'âge**, choisi par recherche en grille (pas de 0,025 entre 0,30 et 0,95) : F1 maximal avec écart d'âge ≤ 0,25 (marge de 0,05) et precision ≥ 0,30, recall ≥ 0,40. Résultat : <30 : 0,65 · 30-44 : 0,60 · 45-59 : 0,575 · 60+ : 0,825 |
+| Résultat sur `test.csv` | Voir section 5, « Analyse d'équité ». Toutes les règles du Gate passent. F1 0,4818 (au lieu de 0,4592), recall 0,5076 (au lieu de 0,6389) |
+| Fichiers (A-4.4 code) | Créés : `src/models/group_thresholds.py` (`GroupThresholdClassifier`, `search_group_thresholds`), `tests/test_group_thresholds.py` (6 tests). Modifiés : `src/models/train.py` (fonction `choose_decision_policy`, option `group_thresholds=True`, bloc `decision_policy` dans `training_result.json`, seuils enregistrés dans MLflow), `tests/test_train.py` (+2 tests) |
+| Fonctionnement | Après le choix du modèle, prédictions hors-pli sur le train (5 parties), recherche des seuils, puis entraînement final. Le modèle enregistré garde ses probabilités (`predict_proba` inchangé) ; `predict` applique le seuil de la tranche d'âge. Si aucune combinaison ne respecte les contraintes : seuil unique 0,5, avec la raison notée dans `decision_policy` |
+| Tests | 8 nouveaux tests · suite complète : 133 passed |
+| Entraînement réel | Run MLflow `9f22c7cc0e864c8aa8ac1683af48476d`, 11,5 s, HistGradientBoosting, SHA-256 modèle `90a32749…e93a`. Seuils trouvés identiques à l'analyse ; scores test identiques au tableau de la section 5 (balanced accuracy : 0,7141 au lieu de 0,7437) |
+| Compatibilité avec l'Agent QA | `run_qa` actuel fonctionne avec ce modèle mais applique encore 0,5 → Gate FAIL. En simulant un seuil par client (métriques + `compute_fairness(threshold=tableau)`), `evaluate_gate` du membre 3 donne **PASS, 9 règles sur 9** |
+| Points à décider en équipe | (1) Accepter qu'un seuil dépende explicitement de l'âge (traitement différencié). (2) Adapter `run_qa` du membre 3, qui applique aujourd'hui un seuil unique de 0,5. (3) Garder la parité démographique ou passer à l'égalité des chances (recall par groupe) |
+| Statut | 🔄 Code côté membre 1 prêt et testé (branche `feature/fairness-thresholds`, PR séparée) ; à fusionner seulement si l'équipe valide ; reste l'adaptation de `run_qa` (membre 3) |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -247,11 +268,28 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | `age` (tranches) | <30, 30-44, 45-59, 60+ | Taux de clients sélectionnés | 42,4 % / 16,6 % / 13,9 % / 77,4 % | 0,635 | 0,30 (provisoire) | ❌ Seuil dépassé. Taux réel de souscription : 17,8 % / 10,0 % / 9,8 % / 33,2 % |
 | `marital` | divorced, married, single | Taux de clients sélectionnés | 18,0 % / 15,8 % / 32,7 % | 0,169 | 0,30 (provisoire) | ✅ Sous le seuil |
 
+Essai A-4.4 du 12/12/2026 : même modèle (HistGradientBoosting, `class_weight="balanced"`, seed 42) réentraîné sur `train.csv`, seuils par tranche d'âge choisis en validation croisée sur le train, évaluation unique sur `test.csv` (9 043 lignes) :
+
+| Mesure sur `test.csv` | Seuil unique 0,5 | Seuils par âge (0,65 / 0,60 / 0,575 / 0,825) | Seuil du Gate |
+|---|---|---|---|
+| F1 | 0,4592 | 0,4818 | ≥ 0,40 ✅ |
+| Precision | 0,3584 | 0,4586 | ≥ 0,30 ✅ |
+| Recall | 0,6389 | 0,5076 | ≥ 0,40 ✅ |
+| PR-AUC (ne dépend pas du seuil) | 0,4626 | 0,4626 | ≥ 0,40 ✅ |
+| Écart de sélection, âge | 0,635 | **0,239** | ≤ 0,30 ✅ |
+| Écart de sélection, `marital` | 0,169 | 0,094 | ≤ 0,30 ✅ |
+| Écart de recall, âge (égalité des chances, non contrôlé par le Gate) | 0,391 | 0,157 | — |
+| Taux sélectionnés <30 / 30-44 / 45-59 / 60+ | 42,4 / 16,6 / 13,9 / 77,4 % | 23,4 / 10,7 / 10,5 / 34,4 % | — |
+| Recall <30 / 30-44 / 45-59 / 60+ | 78,2 / 55,6 / 56,9 / 94,6 % | 62,0 / 46,3 / 49,5 / 55,4 % | — |
+
+Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880 · 60+ : 337 (aucun groupe trop petit).
+
 ### Décision du Quality Gate
 
 | pipeline_run_id | Modèle (sha256) | Décision PASS/FAIL | Règles en échec | Date |
 |---|---|---|---|---|
 | Essai local (pas d'exécution du pipeline) | `26583749…a110` | FAIL | `fairness_age_group` : 0,635 > 0,30 (8 règles sur 9 respectées) | 07/12/2026 |
+| Essai A-4.4 (calcul manuel des règles, pas encore via `run_qa`) | non enregistré | PASS attendu | Aucune : F1, precision, recall, PR-AUC et les 2 écarts d'équité respectent les seuils | 12/12/2026 |
 
 ### Approbation humaine
 
@@ -288,7 +326,8 @@ Essai local du 07/12/2026 avec le code de `feature/qa-dashboard` (commit `0beb5f
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
 | D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
 | D12 | 09/12/2026 | Interface de supervision et d'approbation en React (dossier `frontend/`), via une API FastAPI qui réutilise `src/qa/approval.py` ; Streamlit conservé tant que React n'est pas validé | Garder Streamlit (cité par le sujet) | Accord des 3 membres le 09/12/2026. Les règles d'approbation restent côté serveur : le navigateur ne peut pas les contourner. À confirmer auprès du professeur ; ajoute Node.js à installer | Équipe |
-| D13 | | | | | |
+| D13 | 12/12/2026 | PROPOSÉ : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | À valider par l'équipe |
+| D14 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
