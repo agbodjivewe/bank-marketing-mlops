@@ -213,6 +213,17 @@ Modifications apportées au contrat après discussion :
 | Points à décider en équipe | (1) Accepter qu'un seuil dépende explicitement de l'âge (traitement différencié). (2) Adapter `run_qa` du membre 3, qui applique aujourd'hui un seuil unique de 0,5. (3) Garder la parité démographique ou passer à l'égalité des chances (recall par groupe) |
 | Statut | 🔄 Code côté membre 1 prêt et testé (branche `feature/fairness-thresholds`, PR séparée) ; à fusionner seulement si l'équipe valide ; reste l'adaptation de `run_qa` (membre 3) |
 
+#### Étape A-6 — Proposition d'état partagé LangGraph (contrat n°2)
+
+| Champ | Contenu |
+|---|---|
+| Date | 12/12/2026 |
+| Constat | Graphe du membre 2 fusionné (PR #6, `feature/orchestration`) : squelette Gate → Approbation → Release sans agents réels. Noms différents (`dataset_hash`/`model_hash` contre `dataset_sha256`/`model_sha256`) ; `errors` et `trace` sans réducteur |
+| Vérifications | LangGraph 1.3.2 installé sur le PC A (`pip check` : OK). Sans réducteur, la 2ᵉ erreur efface la 1ʳᵉ ; avec réducteur et `trace + [...]`, les lignes sont dupliquées |
+| Fichier créé | `docs/contracts/pipeline_state.md` : champs, producteurs et lecteurs, `state.py` proposé, routage en cas d'échec, approbation en deux phases, répartition du travail |
+| Prototype | Vrais agents Data + Training dans un `StateGraph` avec vrai MinIO : 15,7 s, `model_sha256` `90a32749…` dans l'état final ; fichier absent → arrêt à `data` avec `status=failed` |
+| Statut | 🔄 Proposition envoyée au membre 2, en attente de sa réponse |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
