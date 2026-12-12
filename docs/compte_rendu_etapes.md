@@ -182,13 +182,15 @@ Modifications apportées au contrat après discussion :
 
 | Champ | Contenu |
 |---|---|
-| Date | 11/12/2026 (A-5.1) |
+| Date | 11/12/2026 (A-5.1) et 12/12/2026 (A-5.2) |
 | Fichiers créés | `src/agents/data_agent.py` (`run_data_agent`), `src/agents/training_agent.py` (`run_training_agent`), `tests/test_agents.py` |
 | Contrat | Chaque agent reçoit l'état partagé et renvoie seulement les champs modifiés ; en cas d'échec : `status="failed"` et un message dans `errors` (liste, réducteur d'ajout côté LangGraph) |
 | Chemins MinIO | `datasets/raw/<sha256>/bank-full.csv`, `datasets/processed/<sha256>/{train.csv,test.csv,metadata.json,data_report.json}`, `models/<run_id>/{model.joblib,training_result.json}` |
-| Tests A-5.1 | 4 passed (envoi MinIO simulé) · suite complète : 125 passed |
-| Essai avec un vrai serveur MinIO (A-5.2) | ______________ |
-| Statut | 🔄 A-5.1 validée |
+| Tests A-5.1 | 4 passed (envoi MinIO simulé) · suite complète : 125 passed · commit `052a371` |
+| Essai avec un vrai serveur MinIO (A-5.2) | MinIO local démarré avec le `docker-compose.yml` du membre 2 (API et console : HTTP 200), 3 buckets créés par `init_buckets.py`. Les deux agents enchaînés sur le vrai dataset : Agent Data 0,7 s (5 fichiers envoyés), Agent Training 9,0 s (2 fichiers envoyés, run `b20a0f95c9774852a257e002d56507b1`, HistGradientBoosting, mêmes scores de test qu'en A-4.3) |
+| Vérification de l'intégrité | Les 7 fichiers retéléchargés depuis MinIO ont le même SHA-256 que les originaux · `object_exists` renvoie bien False pour un objet absent |
+| Preuve visuelle | Capture de la console MinIO (http://localhost:9001, Object Browser, 12/12/2026) : `datasets` 5 objets (7,8 MiB), `models` 2 objets (263,6 KiB), `reports` 0 objet. À joindre au rapport (annexe) |
+| Statut | ✅ A-5.1 et A-5.2 validées ; reste le branchement dans LangGraph (membre 2) |
 
 ### Membre 2 — PC B
 
