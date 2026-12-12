@@ -128,6 +128,28 @@ Le modèle conseille d'appeler 77 % des 60 ans et plus, mais seulement 14 % des 
 âgés souscrivent vraiment plus souvent (33 % contre 10 %), mais le modèle amplifie cet écart. Lors
 d'un essai, le Quality Gate a donc refusé le modèle.
 
+**Comment j'ai réduit cet écart (étape A-4.4)**
+- Limite naturelle : même un modèle parfait aurait un écart de 0,24, car les taux réels diffèrent.
+  Exiger un écart nul reviendrait à ignorer la réalité.
+- Ce qui ne marche pas : changer le seuil unique (on ne respecte jamais toutes les règles à la
+  fois), ou retirer `age` (l'âge se devine via `job=retired`, etc. : écart encore 0,52).
+- Ce qui marche : un seuil de décision par tranche d'âge (0,65 / 0,60 / 0,575 / 0,825), choisi
+  sur le train par validation croisée, puis testé une seule fois. Sur le test : écart 0,635 → 0,239,
+  F1 0,459 → 0,482, recall 0,639 → 0,508. Toutes les règles du Gate passent.
+- Le prix : on trouve moins de souscripteurs (recall plus bas), et la décision utilise l'âge
+  explicitement. C'est un choix à assumer en équipe, pas une décision purement technique.
+- Dans le code : l'Agent Training cherche lui-même les seuils à chaque entraînement et les
+  enregistre dans `training_result.json` et MLflow. Le modèle sauvegardé contient ses seuils :
+  impossible de déployer le modèle sans eux. Les probabilités restent inchangées (PR-AUC identique).
+
+**Mes agents (Data et Training)**
+Ce sont deux fonctions que LangGraph appelle à tour de rôle. Chacune reçoit l'état partagé du
+pipeline, fait son travail, envoie ses fichiers dans MinIO et renvoie seulement ce qu'elle a changé.
+En cas d'erreur, elle ne plante pas : elle renvoie `status="failed"`, et le graphe s'arrête.
+L'Agent Training vérifie que le modèle a été entraîné sur le dataset annoncé (même SHA-256).
+Les tests remplacent MinIO par une fausse fonction d'envoi : on vérifie quoi est envoyé et où,
+sans serveur.
+
 ## 5. Questions possibles du professeur
 
 **Pourquoi ne pas utiliser l'accuracy ?**
@@ -161,6 +183,15 @@ GitHub sert au code. Les données sont destinées à MinIO, et leur empreinte pe
 Sur mon PC, oui. Sur un autre, l'empreinte peut changer, car le fichier enregistre le nombre de
 threads du processeur. Les prédictions étaient identiques lors de mon essai. C'est pourquoi on
 transmet le modèle approuvé au lieu de le réentraîner ailleurs.
+
+**Pourquoi ne pas simplement relever le seuil d'équité du Gate à 0,70 ?**
+Ce serait changer la règle pour que le modèle passe : le Gate ne protégerait plus rien. On a gardé
+la règle et modifié le modèle.
+
+**La parité démographique est-elle la bonne mesure ?**
+Pas forcément : elle demande le même taux de sélection partout, alors que les taux réels
+diffèrent. L'égalité des chances (même recall dans chaque groupe) tient compte de la réalité.
+Avec les seuils par âge, l'écart de recall passe aussi de 0,39 à 0,16.
 
 ## 6. Limites à reconnaître
 
