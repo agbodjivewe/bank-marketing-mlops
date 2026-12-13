@@ -134,10 +134,13 @@ def summarize(results: list, out_dir: Path) -> str:
         lines.append(f"| {SCENARIOS[r['scenario']]['label']} | {r['approach']} | {r['duration_s']} | "
                      f"{r['outcome']} | {where} | {msg[:160]} | {'oui' if r['failure_notification'] else 'non'} |")
     src = Path(__file__).parent
+    orch = src.parent / "orchestration"
+    graph_lines = sum(_code_lines(orch / f) for f in ("graph.py", "state.py", "nodes.py"))
     lines += ["", "## Taille du code d'orchestration", "",
-              "| Fichier | Lignes de code |", "|---|---|",
-              f"| classic_pipeline.py | {_code_lines(src / 'classic_pipeline.py')} |",
-              f"| agentic_pipeline.py (graphe temporaire) | {_code_lines(src / 'agentic_pipeline.py')} |"]
+              "| Approche | Fichiers | Lignes de code |", "|---|---|---|",
+              f"| classique | classic_pipeline.py | {_code_lines(src / 'classic_pipeline.py')} |",
+              f"| agentique (graphe officiel) | orchestration/graph.py + state.py + nodes.py "
+              f"(phases 1 et 2 : inclut approbation et release, absents du script classique) | {graph_lines} |"]
     text = "\n".join(lines) + "\n"
     (out_dir / "summary.md").write_text(text, encoding="utf-8")
     return text

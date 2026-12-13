@@ -1,41 +1,50 @@
+"""État partagé entre les agents du pipeline (contrat n°2 : docs/contracts/pipeline_state.md).
 
-from typing import TypedDict, Literal
+Règles :
+- un nœud renvoie seulement les champs qu'il modifie ;
+- errors et trace ont un réducteur d'ajout : un nœud renvoie SES nouvelles lignes,
+  jamais la liste complète (sinon les lignes seraient dupliquées).
+"""
+
+import operator
+from typing import Annotated, Literal, TypedDict
 
 
 class PipelineState(TypedDict, total=False):
-    """
-    État partagé entre les agents du pipeline MLOps.
-    """
+    # Exécution
+    pipeline_run_id: str
+    raw_data_path: str
+    artifacts_dir: str
+    status: Literal[
+        "running", "failed", "gate_failed", "awaiting_approval",
+        "rejected", "approval_invalid", "release_authorized", "released",
+    ]
+    current_step: str
+    errors: Annotated[list[str], operator.add]
+    trace: Annotated[list[str], operator.add]
 
-    # Identification de l'exécution
-    run_id: str
+    # Agent Data (membre 1)
+    dataset_sha256: str
+    dataset_uri: str
+    data_report_uri: str
+    data_local_dir: str
 
-    # Informations sur les données
-    dataset_ref: str
-    dataset_hash: str
-
-    # Informations sur le modèle entraîné
-    model_ref: str
-    model_hash: str
+    # Agent Training (membre 1)
+    model_run_id: str
+    model_name: str
+    model_sha256: str
+    model_uri: str
+    training_result_uri: str
     metrics: dict[str, float]
 
-    # Résultat de l'agent QA
-    qa_report_ref: str
+    # Agent QA + Quality Gate (membre 3)
+    qa_report_uri: str
+    gate_decision: Literal["PASS", "FAIL"]
+    gate_decision_uri: str
 
-    # Décision du Quality Gate
-    quality_gate: Literal["PENDING", "PASS", "FAIL"]
-
-    # Approbation humaine
-    human_approval: Literal["PENDING", "APPROVED", "REJECTED"]
-    approval_model_hash: str
-
-    # Résultat du déploiement
-    release_status: Literal[
-        "NOT_STARTED",
-        "RELEASED",
-        "FAILED"
-    ]
-
-    # Suivi et gestion des erreurs
-    errors: list[str]
-    trace: list[str]
+    # Approbation humaine (membre 3) et Release (membre 2)
+    approval_status: Literal["PENDING", "APPROVED", "REJECTED", "INVALID"]
+    approval_reason: str
+    approval_uri: str
+    release_status: Literal["NOT_STARTED", "AUTHORIZED", "RELEASED", "FAILED"]
+    image_tag: str

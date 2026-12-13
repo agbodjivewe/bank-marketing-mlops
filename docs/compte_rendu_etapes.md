@@ -211,8 +211,9 @@ Modifications apportées au contrat après discussion :
 | Entraînement réel | Run MLflow `9f22c7cc0e864c8aa8ac1683af48476d`, 11,5 s, HistGradientBoosting, SHA-256 modèle `90a32749…e93a`. Seuils trouvés identiques à l'analyse ; scores test identiques au tableau de la section 5 (balanced accuracy : 0,7141 au lieu de 0,7437) |
 | Compatibilité avec l'Agent QA | `run_qa` actuel fonctionne avec ce modèle mais applique encore 0,5 → Gate FAIL. En simulant un seuil par client (métriques + `compute_fairness(threshold=tableau)`), `evaluate_gate` du membre 3 donne **PASS, 9 règles sur 9** |
 | Seuil unique et égalité des chances (13/12/2026) | Question du membre 3 : « seuils par âge OU égalité des chances ? ». Mesure hors-pli sur le train : pour tous les seuils uniques qui respectent F1/precision/recall (0,45 à 0,75), l'écart de recall entre tranches d'âge vaut 0,37 à 0,45 (ex. seuil 0,60 : 60+ 90 %, 30-44 45 %). Avec les seuils par âge : 0,179. L'égalité des chances est donc une **mesure**, pas une alternative : sans seuils par âge, le modèle échoue aussi à cette mesure |
+| Méthode sans règle liée à l'âge : ExponentiatedGradient (13/12/2026) | Demandée par le membre 2. Fairlearn, contrainte d'équité pendant l'entraînement (HistGB, `difference_bound=0.05`, 30 itérations), l'âge n'est utilisé qu'à l'entraînement. Hors-pli sur le train uniquement. **Parité démographique** : PR-AUC 0,286, F1 ≤ 0,388, et 0 % des 60+ sélectionnés au seuil 0,5 (écart inversé). **Égalité des chances** : meilleur point au seuil 0,7 → F1 0,407, précision 0,372, rappel 0,449, écart de sélection âge 0,226, écart de rappel 0,106, mais **PR-AUC 0,303 < 0,40** (le modèle mélange des classifieurs : ses scores sont grossiers). Aucune méthode sans règle liée à l'âge ne respecte toutes les règles du Gate |
 | Points à décider en équipe | (1) Accepter qu'un seuil dépende explicitement de l'âge (traitement différencié). (2) Adapter `run_qa` du membre 3, qui applique aujourd'hui un seuil unique de 0,5. (3) Garder la parité démographique ou passer à l'égalité des chances (recall par groupe) |
-| Statut | 🔄 Code côté membre 1 prêt et testé (branche `feature/fairness-thresholds`, PR séparée) ; à fusionner seulement si l'équipe valide ; reste l'adaptation de `run_qa` (membre 3) |
+| Statut | ❌ Non retenu (décision D15, 13/12/2026) : expérience documentée dans le rapport ; branche `feature/fairness-thresholds` conservée mais non fusionnée |
 
 #### Étape A-6 — Proposition d'état partagé LangGraph (contrat n°2)
 
@@ -248,7 +249,8 @@ Modifications apportées au contrat après discussion :
 | Méthode | Même code métier pour les deux approches, seule l'orchestration change. 5 exécutions nominales par approche, en alternance ; 3 incidents provoqués (fichier absent, `train.csv` modifié entre Data et Training, MinIO injoignable) ; un dossier de travail par exécution ; vrai dataset et vrai MinIO |
 | Tests | 3 nouveaux tests · suite complète sur `main` : 128 passed |
 | Résultats | Voir section 5, « Comparaison approche classique vs agentique » |
-| Statut | ✅ Première mesure faite ; à refaire avec le graphe officiel du membre 2 |
+| Mesure avec le graphe officiel (13/12/2026) | `src/comparison/agentic_pipeline.py` utilise désormais `build_pipeline_graph` (paramètre facultatif `data_agent` pour simuler l'incident). Nominal, médiane (min-max) : classique 9,42 s (9,35-9,76), agentique 9,38 s (9,28-11,28 ; une seule exécution à 11,28 s). Incidents : identiques à la 1ʳᵉ série (plante / arrêt propre + notification ; MinIO 18,46 s / 18,49 s). Code : 44 lignes / 194 lignes (graph + state + nodes, phases 1 et 2). Détail : `artifacts/comparison/20261213T141718Z/` |
+| Statut | ✅ Mesure définitive faite avec le graphe officiel |
 
 #### Étape A-9 — Brouillon du rapport final
 
@@ -260,6 +262,41 @@ Modifications apportées au contrat après discussion :
 | Règle | Tous les chiffres viennent de ce compte rendu ; parties des membres 2 et 3 marquées « 🟡 À compléter » |
 | Figures (13/12/2026) | `src/reporting/figures.py` recalcule tout à partir des données : Fig. 1 comparaison des modèles (validation croisée), Fig. 2 sélection par tranche d'âge avant/après, Fig. 3 courbe précision-rappel (test). Valeurs recalculées identiques au compte rendu (ex. PR-AUC HistGB 0,4447 ; sélection 60+ 77,4 % → 34,4 % ; points rappel/précision 0,639/0,358 et 0,508/0,459). Palette validée par script (daltonisme : PASS) ; images relues pour les chevauchements |
 | Statut | 🔄 Brouillon ; à compléter par les membres 2 et 3, puis relecture commune |
+
+#### Étape A-10 — Intégration des agents dans le graphe LangGraph
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` (à fusionner seulement avec l'accord du membre 2 : nouvelle répartition proposée pour finir le projet le jour même) |
+| Fichiers | `src/orchestration/state.py` (état du contrat n°2), `graph.py` (phase 1 `build_pipeline_graph`, phase 2 `build_release_graph` ; `build_graph` conservé), `nodes.py` (QA + Gate, notification d'échec, contrôle d'approbation, release), `run.py` (ligne de commande) ; `src/orchestration/test_graph.py` remplacé par `tests/test_orchestration.py` (7 tests, qui reprennent ses 5 scénarios) |
+| Phase 2 | Relit `pipeline_state.json`, `gate_decision.json` et `approval.json`, **recalcule** le SHA-256 du modèle, appelle `verify_approval`, envoie `approval.json` dans MinIO. Release : appelle `src/agents/release_agent.run_release_agent` dès que le membre 2 le livre ; sinon « autorisé » seulement |
+| Tests | 7 nouveaux · suite complète : 135 passed |
+| Essai réel (vrai dataset, vrai MinIO) | `python -m src.orchestration.run pipeline` → run `20261213T140010Z-42638f` : Data 0,61 s, Training 11,04 s, QA + Gate 0,42 s, **Gate FAIL** (équité, attendu sans les seuils par âge), modèle `bfc0508e…` |
+| Statut | ✅ Code prêt et testé ; accord du membre 2 obtenu. Gate FAIL conservé volontairement (D15) |
+
+#### Étape A-11 — Script de démonstration de la soutenance
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` |
+| Fichier | `docs/demo.md` : préparation, 12 séquences (≈ 11 min), plan B, répartition de la parole |
+| Vérifications réelles | `data_validation` : 0 erreur bloquante, 4 avertissements · pipeline phase 1 : Gate FAIL, 8 contrôles sur 9 (équité âge 0,635 > 0,30) · pipeline avec fichier absent : `failed` + `failure.json`, code de sortie 1 · `release --run-id 20261213T140010Z-42638f` : « Aucune approbation pour ce run : déploiement interdit » (PENDING) · `tests/test_orchestration.py` : 7 passed (9 après A-12) |
+| Dépendances | Séquence 5 (React) → PR #8 ; séquence 9 (Docker/K8s) → agent Release du membre 2 ; sinon plan B (captures) |
+| Statut | ✅ Script prêt ; répétition chronométrée à faire |
+
+#### Étape A-12 — Intégration de l'Agent Release (PR #12) et notification d'échec en phase 2
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` (PR #12 du membre 2 fusionnée dedans, commit `34c8483`) |
+| Relecture de la PR #12 (membre 1) | `src/agents/release_agent.py` : télécharge depuis MinIO `models/<model_run_id>/model.joblib`, `reports/<run_id>/gate_decision.json` et `approval.json` (mêmes noms que ceux déposés par nos agents), recalcule le SHA-256, vérifie run + modèle + PASS du Gate, puis `verify_approval`. Toute erreur → `failed` / `FAILED`. Suite complète sur sa branche : 135 passed ; aucun conflit |
+| Manque corrigé (membre 1) | En phase 2, un échec (contrôle d'approbation ou Release) terminait le graphe sans notification. Ajout de `notify_release_failure` dans `nodes.py` : écrit `failure.json` **sans réécrire** `pipeline_state.json` (sinon le résumé de phase 1 serait écrasé et une nouvelle tentative impossible). Le nœud Release est chronométré dans la trace comme les autres agents |
+| Tests | +2 dans `tests/test_orchestration.py` : MinIO injoignable pendant le Release → `failed`, `failure.json` (étape `release`), résumé intact ; résumé de phase 1 absent → `failed`, `failure.json` (étape `approval`). Suite complète : **137 passed** |
+| Vérification réelle | `python -m src.orchestration.run release --run-id 20261213T140010Z-42638f` → toujours « Aucune approbation pour ce run : déploiement interdit » (PENDING) |
+| Statut | ✅ ; déploiement Docker/Kubernetes effectif encore à brancher par le membre 2 (la trace dit « déploiement non exécuté ») |
 
 ### Membre 2 — PC B
 
@@ -415,11 +452,11 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 
 | Critère | Classique (script séquentiel) | Agentique (LangGraph) |
 |---|---|---|
-| Temps d'exécution total (nominal, 5 exécutions, médiane) | 9,55 s (9,40 à 9,99) | 9,47 s (9,44 à 9,68) : pas d'écart mesurable, le coût de LangGraph est négligeable devant l'entraînement (~8,6 s) |
+| Temps d'exécution total (nominal, 5 exécutions, médiane, graphe officiel) | 9,42 s (9,35 à 9,76) | 9,38 s (9,28 à 11,28) : pas d'écart mesurable, le coût de LangGraph est négligeable devant l'entraînement (~8,6 s). 1ʳᵉ série (graphe provisoire) : 9,55 s / 9,47 s |
 | Traçabilité des décisions | Quelques `print` ; en cas d'échec, seulement l'exception Python. L'étape en cause se devine d'après le dernier message affiché | État final structuré : `status`, `current_step`, `errors` attribués à un agent, `trace` avec la durée de chaque agent (ex. Data 0,55 s, Training 8,56 s, QA + Gate 0,34 s) |
 | Gestion des échecs (fichier absent, `train.csv` modifié, MinIO injoignable) | Les 3 incidents sont détectés, mais le script **plante** (exception non gérée) ; aucune notification | Les 3 incidents sont détectés au même endroit ; arrêt **propre** (`status=failed`), étape identifiée, `failure.json` écrit (notification) |
 | Contrôle des permissions | Un seul processus qui détient tous les accès | Non mesuré : dans notre version, les agents utilisent encore le même compte MinIO. Le découpage en agents rend possible un compte par agent (travail sécurité du membre 2) |
-| Effort de maintenance | 44 lignes de code d'orchestration | 120 lignes (graphe temporaire) : 2,7 fois plus, mais ajouter une étape = 1 nœud + 1 arête, sans toucher aux autres |
+| Effort de maintenance | 44 lignes de code d'orchestration (phase 1) | 194 lignes (graphe officiel, phases 1 et 2 avec approbation et release) ; ajouter une étape = 1 nœud + 1 arête, sans toucher aux autres |
 | Observations | MinIO injoignable : 18,5 s d'attente (nouvelles tentatives du client MinIO) avant l'échec, dans les **deux** approches. Piste : vérifier MinIO au démarrage pour échouer tout de suite | Mesures avec un graphe temporaire (`src/comparison/agentic_pipeline.py`) ; à refaire avec le graphe officiel du membre 2. Gate FAIL dans tous les essais nominaux (équité, seuils par âge pas encore dans `main`) |
 
 Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`), commande `python -m src.comparison.benchmark --repeats 5`, PC A, 13/12/2026.
@@ -442,9 +479,10 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
 | D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
 | D12 | 09/12/2026 | Interface de supervision et d'approbation en React (dossier `frontend/`), via une API FastAPI qui réutilise `src/qa/approval.py` ; Streamlit conservé tant que React n'est pas validé | Garder Streamlit (cité par le sujet) | Accord des 3 membres le 09/12/2026. Les règles d'approbation restent côté serveur : le navigateur ne peut pas les contourner. À confirmer auprès du professeur ; ajoute Node.js à installer | Équipe |
-| D13 | 12/12/2026 | PROPOSÉ : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | À valider par l'équipe |
+| D13 | 12/12/2026 | NON RETENU (voir D15) — proposition : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | Équipe (non retenu, D15) |
 | D14 | 12/12/2026 | Le professeur a donné son accord pour l'interface React ; le code Streamlit est retiré de `main` (PR #4). `streamlit==1.40.1` reste dans `requirements.txt`, marqué temporaire | Conserver Streamlit tant que React n'est pas validé (D12) | Accord du professeur pour React, communiqué par M3. Le retrait de la dépendance dans `requirements.txt`, fichier partagé, reste à décider par l'équipe | Équipe |
-| D15 | | | | | |
+| D15 | 13/12/2026 | **Option B** : aucune correction d'équité retenue ; le modèle reste refusé par le Quality Gate ; les expériences (seuils par âge, ExponentiatedGradient, ThresholdOptimizer, retrait de `age`, seuil unique) sont présentées dans le rapport | A : seuils par âge (D13) | Membre 2 : règle de décision dépendant directement de l'âge, baisse du recall (0,639 → 0,508), aucune méthode sans âge n'atteint la PR-AUC de 0,40. Pas d'unanimité pour A (M1 et M3 favorables) → option prudente. `run_qa` n'est pas modifié ; la PR brouillon `feature/fairness-thresholds` n'est pas fusionnée | Équipe |
+| D16 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -472,8 +510,12 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #5 | `feature/minio-client` → `main` | Client MinIO : `upload_file`, `download_file`, `object_exists` (`src/storage/minio_client.py`) | | ☐ | ____/____/____ |
 | #6 | `feature/orchestration` → `main` | Graphe LangGraph : Gate → Approbation → autorisation de Release (squelette, sans agents réels) ; `langgraph==1.3.2` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `72c90ed`) |
 | #7 | `feature/data-validation` → `main` | Agents Data et Training (nœuds LangGraph, testés avec MinIO), analyse d'équité A-4.4, contrat n°2 `pipeline_state.md` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `51aed0b`) |
-| #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ☐ | ____/____/____ |
+| #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ✅ 2/2 | 13/12/2026 (squash, commit `8dd988f`) |
 | #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | 13/12/2026 (squash, commit `8f34786`) |
+| #10 | `feature/comparison` → `main` | Comparaison classique vs agentique, brouillon du rapport, figures | | ✅ | 13/12/2026 (merge commit `854677f`, par le membre 2) |
+| #11 | `feature/integration` → `main` | Graphe LangGraph officiel avec les vrais agents (2 phases), D15, script de démo, Agent Release ; `main` fusionné dedans (conflits résolus, commit `412c2b3`) : 145 tests | | ✅ 2/2 | ____/____/____ |
+| #12 | `feature/release-agent` → `feature/integration` | Agent Release (vérification SHA-256 + Gate + approbation) | Membre 1 : approuvée (135 tests) | ✅ 2/2 | 13/12/2026 (merge commit `34c8483`) |
+| #13 | `feature/rapport-membre3` → `main` | Rapport : sections du membre 3 (2.6, 3.4, 4.5, 6), références 12 à 15, captures de l'interface (Fig. 4 à 6) | Membre 1 : modifications demandées (mise en page des figures, mention « données simulées ») ; corrigées par M1 dans la #11 | ✅ 2/2 | 13/12/2026 (squash, commit `c70d74e`) |
 
 ---
 

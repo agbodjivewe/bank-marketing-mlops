@@ -44,7 +44,7 @@ def test_both_approaches_reach_the_same_decision(raw: Path, tmp_path: Path, uplo
     assert state.get("errors", []) == []
     # Une ligne de trace par agent, puis la conclusion
     assert [line.split(" :")[0] for line in state["trace"][:3]] == [
-        "Agent Data", "Agent Training", "Agent QA + Gate"]
+        "Agent Data", "Agent Training", "Agent QA + Quality Gate"]
     assert ("reports", f"{RUN_ID}/gate_decision.json") in uploads
 
 
