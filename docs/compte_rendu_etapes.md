@@ -210,6 +210,7 @@ Modifications apportées au contrat après discussion :
 | Tests | 8 nouveaux tests · suite complète : 133 passed |
 | Entraînement réel | Run MLflow `9f22c7cc0e864c8aa8ac1683af48476d`, 11,5 s, HistGradientBoosting, SHA-256 modèle `90a32749…e93a`. Seuils trouvés identiques à l'analyse ; scores test identiques au tableau de la section 5 (balanced accuracy : 0,7141 au lieu de 0,7437) |
 | Compatibilité avec l'Agent QA | `run_qa` actuel fonctionne avec ce modèle mais applique encore 0,5 → Gate FAIL. En simulant un seuil par client (métriques + `compute_fairness(threshold=tableau)`), `evaluate_gate` du membre 3 donne **PASS, 9 règles sur 9** |
+| Seuil unique et égalité des chances (13/12/2026) | Question du membre 3 : « seuils par âge OU égalité des chances ? ». Mesure hors-pli sur le train : pour tous les seuils uniques qui respectent F1/precision/recall (0,45 à 0,75), l'écart de recall entre tranches d'âge vaut 0,37 à 0,45 (ex. seuil 0,60 : 60+ 90 %, 30-44 45 %). Avec les seuils par âge : 0,179. L'égalité des chances est donc une **mesure**, pas une alternative : sans seuils par âge, le modèle échoue aussi à cette mesure |
 | Points à décider en équipe | (1) Accepter qu'un seuil dépende explicitement de l'âge (traitement différencié). (2) Adapter `run_qa` du membre 3, qui applique aujourd'hui un seuil unique de 0,5. (3) Garder la parité démographique ou passer à l'égalité des chances (recall par groupe) |
 | Statut | 🔄 Code côté membre 1 prêt et testé (branche `feature/fairness-thresholds`, PR séparée) ; à fusionner seulement si l'équipe valide ; reste l'adaptation de `run_qa` (membre 3) |
 
@@ -237,6 +238,28 @@ Modifications apportées au contrat après discussion :
 | Vérification locale | Simulation dans des conteneurs Docker Linux vierges, sur le code de la PR #8 (commit `b830945`, qui contient `main`) : Python 3.11.18, `pip check` OK, **133 passed** ; Node 24.24.0 : lint 0 erreur, **8 tests Vitest passed**, build OK (3 exécutions). Lors de la 1ʳᵉ exécution, un message `errors: [Getter/Setter]` est apparu après le build, sans se reproduire ensuite (codes de sortie 0) : à surveiller au premier passage sur GitHub |
 | Premier passage sur GitHub (PR #9, commit `dff0320`) | ✅ « All checks have passed » : Tests Python réussi en 1 min ; Frontend React réussi en 5 s, car `frontend/` n'est pas encore sur `main` (étapes sautées comme prévu). Le job frontend sera réellement exercé quand la PR #8 contiendra le workflow |
 | Statut | ✅ CI active sur la PR #9 ; reste la fusion et le premier vrai passage du job frontend |
+
+#### Étape A-8 — Comparaison classique vs agentique (mesures)
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Fichiers créés | `src/comparison/steps.py` (étape QA + Gate commune), `classic_pipeline.py` (script séquentiel), `agentic_pipeline.py` (graphe LangGraph **temporaire**, contrat n°2), `benchmark.py` (mesure), `tests/test_comparison.py` (3 tests) |
+| Méthode | Même code métier pour les deux approches, seule l'orchestration change. 5 exécutions nominales par approche, en alternance ; 3 incidents provoqués (fichier absent, `train.csv` modifié entre Data et Training, MinIO injoignable) ; un dossier de travail par exécution ; vrai dataset et vrai MinIO |
+| Tests | 3 nouveaux tests · suite complète sur `main` : 128 passed |
+| Résultats | Voir section 5, « Comparaison approche classique vs agentique » |
+| Statut | ✅ Première mesure faite ; à refaire avec le graphe officiel du membre 2 |
+
+#### Étape A-9 — Brouillon du rapport final
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Fichier créé | `docs/rapport/rapport.md` |
+| Contenu | Résumé, introduction, état de l'art (11 références à vérifier), architecture, méthodologie et résultats Données / Modèles / Équité, comparaison classique vs agentique, limites, conclusion, reproduction |
+| Règle | Tous les chiffres viennent de ce compte rendu ; parties des membres 2 et 3 marquées « 🟡 À compléter » |
+| Figures (13/12/2026) | `src/reporting/figures.py` recalcule tout à partir des données : Fig. 1 comparaison des modèles (validation croisée), Fig. 2 sélection par tranche d'âge avant/après, Fig. 3 courbe précision-rappel (test). Valeurs recalculées identiques au compte rendu (ex. PR-AUC HistGB 0,4447 ; sélection 60+ 77,4 % → 34,4 % ; points rappel/précision 0,639/0,358 et 0,508/0,459). Palette validée par script (daltonisme : PASS) ; images relues pour les chevauchements |
+| Statut | 🔄 Brouillon ; à compléter par les membres 2 et 3, puis relecture commune |
 
 ### Membre 2 — PC B
 
@@ -326,12 +349,14 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 
 | Critère | Classique (script séquentiel) | Agentique (LangGraph) |
 |---|---|---|
-| Temps d'exécution total | | |
-| Traçabilité des décisions | | |
-| Gestion des échecs | | |
-| Contrôle des permissions | | |
-| Effort de maintenance | | |
-| Observations | | |
+| Temps d'exécution total (nominal, 5 exécutions, médiane) | 9,55 s (9,40 à 9,99) | 9,47 s (9,44 à 9,68) : pas d'écart mesurable, le coût de LangGraph est négligeable devant l'entraînement (~8,6 s) |
+| Traçabilité des décisions | Quelques `print` ; en cas d'échec, seulement l'exception Python. L'étape en cause se devine d'après le dernier message affiché | État final structuré : `status`, `current_step`, `errors` attribués à un agent, `trace` avec la durée de chaque agent (ex. Data 0,55 s, Training 8,56 s, QA + Gate 0,34 s) |
+| Gestion des échecs (fichier absent, `train.csv` modifié, MinIO injoignable) | Les 3 incidents sont détectés, mais le script **plante** (exception non gérée) ; aucune notification | Les 3 incidents sont détectés au même endroit ; arrêt **propre** (`status=failed`), étape identifiée, `failure.json` écrit (notification) |
+| Contrôle des permissions | Un seul processus qui détient tous les accès | Non mesuré : dans notre version, les agents utilisent encore le même compte MinIO. Le découpage en agents rend possible un compte par agent (travail sécurité du membre 2) |
+| Effort de maintenance | 44 lignes de code d'orchestration | 120 lignes (graphe temporaire) : 2,7 fois plus, mais ajouter une étape = 1 nœud + 1 arête, sans toucher aux autres |
+| Observations | MinIO injoignable : 18,5 s d'attente (nouvelles tentatives du client MinIO) avant l'échec, dans les **deux** approches. Piste : vérifier MinIO au démarrage pour échouer tout de suite | Mesures avec un graphe temporaire (`src/comparison/agentic_pipeline.py`) ; à refaire avec le graphe officiel du membre 2. Gate FAIL dans tous les essais nominaux (équité, seuils par âge pas encore dans `main`) |
+
+Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`), commande `python -m src.comparison.benchmark --repeats 5`, PC A, 13/12/2026.
 
 ---
 
@@ -377,7 +402,7 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 | #6 | `feature/orchestration` → `main` | Graphe LangGraph : Gate → Approbation → autorisation de Release (squelette, sans agents réels) ; `langgraph==1.3.2` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `72c90ed`) |
 | #7 | `feature/data-validation` → `main` | Agents Data et Training (nœuds LangGraph, testés avec MinIO), analyse d'équité A-4.4, contrat n°2 `pipeline_state.md` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `51aed0b`) |
 | #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ☐ | ____/____/____ |
-| #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | ____/____/____ |
+| #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | 13/12/2026 (squash, commit `8f34786`) |
 
 ---
 
