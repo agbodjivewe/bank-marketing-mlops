@@ -26,6 +26,7 @@ SCENARIOS = {
     "demo-bon-modele": {"avec_duration": False, "casse": False},
     "demo-fuite-duration": {"avec_duration": True, "casse": False},
     "demo-qa-en-erreur": {"avec_duration": False, "casse": True},
+    "demo-en-attente": {"avec_duration": False, "casse": False, "seed": 1},
 }
 
 
@@ -75,7 +76,7 @@ def generate_demo_runs(base_dir=None) -> list:
     for run_id, options in SCENARIOS.items():
         if (base / run_id).exists():
             continue
-        model, X, y, sensibles = _donnees(options["avec_duration"])
+        model, X, y, sensibles = _donnees(options["avec_duration"], seed=options.get("seed", 0))
         if options["casse"]:
             sha_modele = hashlib.sha256(b"demo-modele-casse").hexdigest()
             model = ModeleCasse()
