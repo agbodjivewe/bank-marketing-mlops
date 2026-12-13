@@ -487,8 +487,21 @@ runs sont simulés : ils ne présentent aucun résultat réel sur Bank Marketing
 seconde décision sur un même run refusée (409), approbation d'un run en FAIL refusée (400),
 identifiant de run invalide refusé (400).
 
-> 🟡 **À compléter par le membre 3** : capture de l'interface sur le run réel
-> `20261213T140010Z-42638f` (GATE_FAIL, bouton Approuver grisé).
+**Run réel dans l'interface.** Le run `20261213T140010Z-42638f`, produit par
+`python -m src.orchestration.run pipeline` sur le vrai dataset, apparaît dans l'interface avec l'état
+GATE_FAIL et le message « Refusé par le Quality Gate : seul un rejet est possible ». On y lit les
+métriques réelles du modèle (F1 0,459 ; PR-AUC 0,463), son empreinte SHA-256 `bfc0508e…`, et la seule
+règle en échec : `fairness_age_group` (0,635 > 0,30). Les huit autres règles sont respectées.
+
+![Fig. 7 — Run réel : état et métriques](figures/fig7_interface_run_reel.png)
+
+*Fig. 7 — Run réel `20261213T140010Z-42638f` : refusé par le Quality Gate, empreintes du modèle et du
+jeu de test, métriques réelles.*
+
+![Fig. 8 — Run réel : décision du Quality Gate](figures/fig8_interface_run_reel_gate.png)
+
+*Fig. 8 — Même run : résultat de chaque règle du Quality Gate ; seule l'équité selon l'âge est en échec.
+L'empreinte des seuils relie la décision à la version exacte de `config/quality_gate.yaml`.*
 
 ### 4.6 Déploiement
 
