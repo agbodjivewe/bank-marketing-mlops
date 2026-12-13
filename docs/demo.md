@@ -18,7 +18,7 @@ Dans PowerShell, à la racine du projet, environnement activé (`.venv\Scripts\A
 | 4 | Dataset en place | `data\raw\bank-full.csv` | 🟢 |
 | 5 | Un run complet déjà fait (filet de sécurité) | `python -m src.orchestration.run pipeline` → noter le `pipeline_run_id` | 🟢 |
 | 6 | MLflow | Terminal dédié : `python -m mlflow ui --backend-store-uri ./mlruns --port 5000` | 🟢 |
-| 7 | API + interface React | Terminal 1 : `python -m uvicorn src.api.main:app --port 8000` · Terminal 2 : `cd frontend; npm install; npm run dev` | 🟡 PR #8 |
+| 7 | API + interface React | Runs de démonstration : `python -m src.dashboard.demo` (crée seulement ceux qui manquent) · Terminal 1 : `python -m uvicorn src.api.main:app --port 8000` · Terminal 2 : `cd frontend; npm install; npm run dev` | 🟢 |
 | 8 | Kubernetes | `minikube start` **seulement si** l'agent Release est livré | 🟡 membre 2 |
 | 9 | Onglets ouverts | MinIO `http://localhost:9001` · MLflow `http://localhost:5000` · React `http://localhost:5173` · GitHub (onglet *Actions* et liste des PR) · `docs/rapport/figures/fig2_equite_age.png` | — |
 | 10 | Terminal lisible | Police agrandie (Ctrl + molette), fenêtre plein écran | — |
@@ -84,13 +84,15 @@ Détail des contrôles (`artifacts\reports\<run_id>\gate_decision.json`) : **8 s
 
 ---
 
-## 5. Interface React — 1 min 30 — M3 🟡 (PR #8)
+## 5. Interface React — 1 min 30 — M3 🟢
 
-1. Ouvrir le run réel `GATE_FAIL` et montrer le détail des contrôles et l'équité par groupe d'âge.
-2. Tenter de l'approuver : **l'API répond 400** et l'approbation est impossible sur un Gate FAIL.
-3. Montrer un run simulé où le Gate est PASS, puis son approbation : l'approbation est liée au SHA-256 du modèle.
+1. Liste des runs : le run réel (GATE_FAIL) à côté des runs marqués DÉMO.
+2. Ouvrir le run réel : bandeau « Refusé par le Quality Gate : seul un rejet est possible », règle `fairness_age_group` en ÉCHEC (0,635), **bouton Approuver grisé**. Les règles sont appliquées par le serveur : même une requête envoyée sans l'interface reçoit une erreur 400.
+3. Ouvrir `demo-en-attente` (données simulées, Gate PASS) : remplir le nom et le commentaire, puis **Approuver**. Montrer la décision enregistrée avec l'empreinte SHA-256 du modèle.
 
-> Plan B si la PR #8 n'est pas fusionnée : captures d'écran fournies par le membre 3.
+⚠️ **Ne jamais cliquer sur « Rejeter » sur le run réel**, ni pendant la démo ni en répétition : une décision est définitive (409 ensuite), et la séquence 8a afficherait « rejeté » au lieu de « aucune approbation ». Après une répétition, pour retrouver `demo-en-attente` en attente : déplacer son dossier hors de `artifacts/reports/`, puis relancer `python -m src.dashboard.demo`.
+
+> Plan B : Fig. 4 à 8 du rapport.
 
 ---
 
