@@ -273,7 +273,18 @@ Modifications apportées au contrat après discussion :
 | Phase 2 | Relit `pipeline_state.json`, `gate_decision.json` et `approval.json`, **recalcule** le SHA-256 du modèle, appelle `verify_approval`, envoie `approval.json` dans MinIO. Release : appelle `src/agents/release_agent.run_release_agent` dès que le membre 2 le livre ; sinon « autorisé » seulement |
 | Tests | 7 nouveaux · suite complète : 135 passed |
 | Essai réel (vrai dataset, vrai MinIO) | `python -m src.orchestration.run pipeline` → run `20261213T140010Z-42638f` : Data 0,61 s, Training 11,04 s, QA + Gate 0,42 s, **Gate FAIL** (équité, attendu sans les seuils par âge), modèle `bfc0508e…` |
-| Statut | 🔄 Code prêt et testé ; en attente de l'accord du membre 2, puis de D13 pour obtenir un PASS |
+| Statut | ✅ Code prêt et testé ; accord du membre 2 obtenu. Gate FAIL conservé volontairement (D15) |
+
+#### Étape A-11 — Script de démonstration de la soutenance
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` |
+| Fichier | `docs/demo.md` : préparation, 12 séquences (≈ 11 min), plan B, répartition de la parole |
+| Vérifications réelles | `data_validation` : 0 erreur bloquante, 4 avertissements · pipeline phase 1 : Gate FAIL, 8 contrôles sur 9 (équité âge 0,635 > 0,30) · pipeline avec fichier absent : `failed` + `failure.json`, code de sortie 1 · `release --run-id 20261213T140010Z-42638f` : « Aucune approbation pour ce run : déploiement interdit » (PENDING) · `tests/test_orchestration.py` : 7 passed |
+| Dépendances | Séquence 5 (React) → PR #8 ; séquence 9 (Docker/K8s) → agent Release du membre 2 ; sinon plan B (captures) |
+| Statut | ✅ Script prêt ; répétition chronométrée à faire |
 
 ### Membre 2 — PC B
 
