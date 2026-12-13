@@ -44,13 +44,13 @@
 |---|---|---|---|---|---|
 | 0 | Environnement PC A | M1 | — | ✅ Validé | 27/11/2026 |
 | 0 | Environnement PC B | M2 | — | ☐ | ____/____/____ |
-| 0 | Environnement PC C | M3 | — | ☐ | ____/____/____ |
+| 0 | Environnement PC C | M3 | — | ✅ Validé | 12/11/2026 |
 | 1 | Contrat d'intégration validé à trois | M1+M2+M3 | Phase 0 | ☐ Proposé | ____/____/____ |
 | 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | 🔄 Préparation terminée ; reste `run_data_agent` et l'envoi vers MinIO | ____/____/____ |
 | 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
-| 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ☐ | ____/____/____ |
+|| 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ✅ Réalisé et fusionné (PR #4) | 11/12/2026 |
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
-| 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | ☐ | ____/____/____ |
+| 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | 🔄 PR #8 ouverte ; reste l'intégration avec le pipeline | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
 | 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
 | 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
@@ -282,7 +282,7 @@ Modifications apportées au contrat après discussion :
 | Fichiers créés / modifiés | `src/api/__init__.py`, `src/api/main.py`, `src/api/qa_routes.py`, `tests/qa/test_api.py` |
 | Commandes exécutées | `python -m pytest -q`, `python -m uvicorn src.api.main:app --port 8000`, `Invoke-RestMethod http://localhost:8000/api/runs` |
 | Résultat obtenu | 8 tests de l'API passent ; 129 tests passent au total aux versions de `requirements.txt`. `GET /api/runs` : 200 ; run inexistant : 404 ; identifiant invalide : 400 (observés dans le journal d'uvicorn). `httpx`, nécessaire à `TestClient`, est déjà installé indirectement par `langgraph` (version 0.29.0) : aucun ajout à `requirements.txt` |
-| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR #8 ouverte) |
 
 #### Étape C-5 — Frontend React
 
@@ -293,7 +293,7 @@ Modifications apportées au contrat après discussion :
 | Fichiers créés / modifiés | `frontend/` (Vite, React, TypeScript : `App.tsx`, `RunDetail.tsx`, `RunDetail.css`, `api.ts`, `format.ts`, `types.ts`), `src/dashboard/demo.py` (quatrième run de démonstration `demo-en-attente`) |
 | Commandes exécutées | `npm run build`, `npm run lint`, `npm run dev` avec l'API lancée |
 | Résultat obtenu | Build réussi (21 modules), lint : 0 avertissement, 0 erreur. Liste et détail vérifiés à l'écran sur les runs de démonstration (données simulées). Boutons vérifiés : Approuver grisé sur un run refusé par le gate, Rejeter exige un nom et un commentaire. Approbation enregistrée depuis le formulaire sur `demo-en-attente` : `approval.json` avec `verdict: APPROVED` et le SHA-256 propre au modèle de ce run |
-| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR #8 ouverte) |
 
 #### Étape C-6 — Tests du frontend
 
@@ -304,7 +304,7 @@ Modifications apportées au contrat après discussion :
 | Fichiers créés / modifiés | `frontend/src/RunDetail.test.tsx`, `frontend/src/test-setup.ts`, `frontend/vite.config.ts`, `frontend/package.json`, `frontend/package-lock.json` |
 | Commandes exécutées | `npm install --save-dev vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event`, `npm test` |
 | Résultat obtenu | 8 tests passent (Vitest 5.1.2, jsdom, React Testing Library) ; le build et le lint restent propres |
-| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR #8 ouverte) |
 
 #### Étape C-7 — README
 
@@ -315,7 +315,7 @@ Modifications apportées au contrat après discussion :
 | Fichiers créés / modifiés | `README.md` |
 | Commandes exécutées | Les commandes décrites sont celles exécutées aux étapes C-4 à C-6 |
 | Résultat obtenu | Section « Lancer l'interface de supervision » ajoutée : prérequis, démonstration, API, frontend, routes, configuration, tests, limites |
-| Statut | ✅ Réalisé, fusion dans `main` en attente (PR à ouvrir) |
+| Statut | ✅ Réalisé, fusion dans `main` en attente (PR #8 ouverte) |
 
 ---
 
@@ -419,6 +419,7 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 | P6 | 11/12/2026 | M3 | `uvicorn --reload` : « [WinError 10013] … accès à un socket interdit » (constaté dans l'historique du terminal) | Cause non identifiée : le port 8000 n'était ni utilisé (`netstat`) ni réservé par Windows (plages exclues). Sans `--reload`, l'API démarre normalement | README : commande sans `--reload`, la seule vérifiée | ______ |
 | P7 | 11/12/2026 | M3 | PR #4 en conflit avec `main` sur `requirements.txt` | Fichier rempli des deux côtés à partir d'une base vide | `main` fusionné dans la branche ; version de `main` conservée, puis ajout de `fairlearn==0.14.0` et `pyyaml==6.0.4` ; 99 tests passent aux versions de l'équipe | ______ |
 | P8 | 11/12/2026 | M3 | Environnement local (pandas 3.1.1, scikit-learn 1.9.1) différent de `requirements.txt` (pandas 2.2.3, scikit-learn 1.5.2) | Dépendances installées sans versions fixées au départ | Second environnement installé avec `requirements.txt` ; tests rejoués : `pip check` sans conflit, 99 passent | ______ |
+
 ---
 
 ## 8. Pull Requests et intégration
@@ -430,6 +431,7 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 | #3 | `feature/minio-setup` → `main` | `docker-compose.yml` (MinIO), `.env.example`, `src/storage/init_buckets.py`, règles `.gitignore` | | ☐ | 07/12/2026 |
 | #4 | `feature/qa-dashboard` → `main` | Agent QA, Quality Gate (YAML), équité, approbation liée au SHA-256 ; Streamlit retiré ; versions alignées sur `requirements.txt` (fairlearn 0.14.0, pyyaml 6.0.4) | Membre 1 : modifications demandées, puis approuvée (99 tests passent avec `main`) | ☐ (pas encore de CI) | 11/12/2026 (squash, commit `d3adcff`) |
 | #5 | `feature/minio-client` → `main` | Client MinIO : `upload_file`, `download_file`, `object_exists` (`src/storage/minio_client.py`) | | ☐ | ____/____/____ |
+| #8 | `feature/react-frontend` → `main` | API FastAPI (`src/api/`), frontend React (`frontend/`), tests Vitest, README, journal | | ☐ (pas encore de CI) | ____/____/____ |
 
 ---
 
