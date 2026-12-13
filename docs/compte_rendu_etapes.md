@@ -298,6 +298,17 @@ Modifications apportées au contrat après discussion :
 | Vérification réelle | `python -m src.orchestration.run release --run-id 20261213T140010Z-42638f` → toujours « Aucune approbation pour ce run : déploiement interdit » (PENDING) |
 | Statut | ✅ ; déploiement Docker/Kubernetes effectif encore à brancher par le membre 2 (la trace dit « déploiement non exécuté ») |
 
+#### Étape A-13 — Fusion de l'intégration et run réel dans l'interface
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `docs/final` (depuis `main`) |
+| Fusion | PR #11 fusionnée dans `main` par le membre 2 (merge commit `bba6da8`), après résolution des conflits avec #8 et #13 (`412c2b3`) ; suite complète : 145 passed |
+| Interface sur le run réel | API (`uvicorn src.api.main:app --port 8000`) + React (`npm run dev`) lancés sur le PC A, sans changer de code : l'API lit `artifacts/reports/<run_id>/` où le pipeline écrit. Run `20261213T140010Z-42638f` affiché en GATE_FAIL (« seul un rejet est possible »), F1 0,459, PR-AUC 0,463, `fairness_age_group` 0,6352 en ÉCHEC, 8 règles sur 9 OK |
+| Rapport | Fig. 7 et 8 ajoutées en 4.5 (captures du membre 1, à la place du 🟡 du membre 3, car le run réel n'existe que sur le PC A ; membre 3 prévenu) ; légendes des Fig. 4 à 6 corrigées (« données simulées ») |
+| Statut | ✅ ; les seuls 🟡 restants du rapport sont ceux du membre 2 (orchestration, stockage, déploiement, limites) |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -513,7 +524,7 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ✅ 2/2 | 13/12/2026 (squash, commit `8dd988f`) |
 | #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | 13/12/2026 (squash, commit `8f34786`) |
 | #10 | `feature/comparison` → `main` | Comparaison classique vs agentique, brouillon du rapport, figures | | ✅ | 13/12/2026 (merge commit `854677f`, par le membre 2) |
-| #11 | `feature/integration` → `main` | Graphe LangGraph officiel avec les vrais agents (2 phases), D15, script de démo, Agent Release ; `main` fusionné dedans (conflits résolus, commit `412c2b3`) : 145 tests | | ✅ 2/2 | ____/____/____ |
+| #11 | `feature/integration` → `main` | Graphe LangGraph officiel avec les vrais agents (2 phases), D15, script de démo, Agent Release ; `main` fusionné dedans (conflits résolus, commit `412c2b3`) : 145 tests | Membre 2 : approuvée | ✅ 2/2 | 13/12/2026 (merge commit `bba6da8`, par le membre 2) |
 | #12 | `feature/release-agent` → `feature/integration` | Agent Release (vérification SHA-256 + Gate + approbation) | Membre 1 : approuvée (135 tests) | ✅ 2/2 | 13/12/2026 (merge commit `34c8483`) |
 | #13 | `feature/rapport-membre3` → `main` | Rapport : sections du membre 3 (2.6, 3.4, 4.5, 6), références 12 à 15, captures de l'interface (Fig. 4 à 6) | Membre 1 : modifications demandées (mise en page des figures, mention « données simulées ») ; corrigées par M1 dans la #11 | ✅ 2/2 | 13/12/2026 (squash, commit `c70d74e`) |
 
