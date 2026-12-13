@@ -136,11 +136,12 @@ Remplacer l'identifiant par celui du jour. Résultat réel : « Aucune approbati
 python -m pytest tests/test_orchestration.py -v
 ```
 
-Résultat réel : **7 passed**. À commenter :
-- approbation valide → release autorisée
+Résultat réel : **9 passed**. À commenter :
+- approbation valide → l'Agent Release (membre 2) retélécharge le modèle depuis MinIO, recalcule son SHA-256, revérifie le Gate et l'approbation → release autorisée
 - approbation refusée → arrêt
 - **modèle remplacé après approbation → refusé** (le SHA-256 est recalculé et ne correspond plus)
 - Gate FAIL → impossible à approuver
+- MinIO injoignable pendant le Release → `failed` + `failure.json`, comme en phase 1
 
 > « Ces scénarios sont prouvés par des tests, parce qu'aucun vrai modèle conforme n'existe à approuver (D15). Fabriquer une fausse approbation devant vous serait contraire à notre règle. »
 
@@ -148,9 +149,9 @@ Résultat réel : **7 passed**. À commenter :
 
 ## 9. Release Docker / Kubernetes — 1 min — M2 🟡
 
-Seulement si `src/agents/release_agent.py` est livré et fusionné : déroulé préparé par le membre 2. Montrer `kubectl get pods`, et préciser que seul l'agent Release a les droits Kubernetes.
+L'Agent Release (`src/agents/release_agent.py`, PR #12) est livré : il vérifie les preuves mais **n'exécute pas encore de déploiement**. Seulement si le déploiement Docker/K8s est branché d'ici là : déroulé préparé par le membre 2, montrer `kubectl get pods` et préciser que seul l'agent Release a les droits Kubernetes.
 
-> Sinon : « L'agent Release est branché dans le graphe. Sans approbation valide, il n'est jamais appelé. »
+> Sinon : « L'agent Release est branché dans le graphe et revérifie tout avant d'autoriser. Sans approbation valide, il n'est jamais appelé. Le déploiement effectif est la prochaine étape. »
 
 ---
 

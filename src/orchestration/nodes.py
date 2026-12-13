@@ -80,8 +80,8 @@ def _save_summary(state: Dict[str, Any], update: Dict[str, Any]) -> None:
                                        encoding="utf-8")
 
 
-def notify_failure(state: Dict[str, Any]) -> Dict[str, Any]:
-    """Notification d'échec : failure.json + résumé, puis arrêt."""
+def _write_failure(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Écrit reports/<id>/failure.json et renvoie la ligne de trace correspondante."""
     folder = reports_dir(state) / state["pipeline_run_id"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "failure.json").write_text(json.dumps({
@@ -89,10 +89,25 @@ def notify_failure(state: Dict[str, Any]) -> Dict[str, Any]:
         "failed_step": state.get("current_step"),
         "errors": state.get("errors", []),
     }, indent=2, ensure_ascii=False), encoding="utf-8")
-    update = {"trace": [f"Pipeline arrêté à l'étape « {state.get('current_step')} » : "
-                        f"notification écrite dans {folder / 'failure.json'}"]}
+    return {"trace": [f"Pipeline arrêté à l'étape « {state.get('current_step')} » : "
+                      f"notification écrite dans {folder / 'failure.json'}"]}
+
+
+def notify_failure(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Phase 1 — notification d'échec : failure.json + résumé, puis arrêt."""
+    update = _write_failure(state)
     _save_summary(state, update)
     return update
+
+
+def notify_release_failure(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Phase 2 — notification d'échec : failure.json seulement.
+
+    Le résumé de la phase 1 (pipeline_state.json) n'est pas réécrit : l'état de la
+    phase 2 ne contient pas les champs de la phase 1, et une nouvelle tentative
+    de la phase 2 doit pouvoir repartir de ce résumé.
+    """
+    return _write_failure(state)
 
 
 def gate_failed(state: Dict[str, Any]) -> Dict[str, Any]:

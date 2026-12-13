@@ -233,3 +233,45 @@ def test_gate_fail_cannot_be_approved(gated_run) -> None:
 
     with pytest.raises(ValueError, match="PASS"):
         create_approval(report, decision, "APPROVED", "Membre 1")
+
+
+def test_release_failure_stops_and_notifies(
+    gated_run, uploads: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MinIO tombe pendant le Release : arrêt, notification, résumé de phase 1 intact."""
+    artifacts, report, decision, _ = gated_run()
+    save_approval(
+        create_approval(report, decision, "APPROVED", "Membre 1"),
+        artifacts / "reports",
+    )
+
+    def minio_down(*args, **kwargs):
+        raise ConnectionError("MinIO injoignable")
+
+    monkeypatch.setattr(minio_client, "download_file", minio_down)
+
+    state = run_phase2(artifacts)
+
+    assert state["status"] == "failed"
+    assert state["release_status"] == "FAILED"
+    assert "MinIO injoignable" in state["errors"][0]
+    folder = artifacts / "reports" / RUN_ID
+    failure = json.loads((folder / "failure.json").read_text(encoding="utf-8"))
+    assert failure["failed_step"] == "release"
+    summary = json.loads((folder / "pipeline_state.json").read_text(encoding="utf-8"))
+    assert summary["model_run_id"] == "mlflow-run"
+
+
+def test_approval_check_failure_stops_and_notifies(gated_run, uploads: list) -> None:
+    """Résumé de phase 1 absent : le contrôle échoue, notifie, et rien n'est publié."""
+    artifacts, _, _, _ = gated_run()
+    (artifacts / "reports" / RUN_ID / "pipeline_state.json").unlink()
+
+    state = run_phase2(artifacts)
+
+    assert state["status"] == "failed"
+    assert "release_status" not in state
+    failure = json.loads(
+        (artifacts / "reports" / RUN_ID / "failure.json").read_text(encoding="utf-8")
+    )
+    assert failure["failed_step"] == "approval"

@@ -282,9 +282,21 @@ Modifications apportées au contrat après discussion :
 | Date | 13/12/2026 |
 | Branche | `feature/integration` |
 | Fichier | `docs/demo.md` : préparation, 12 séquences (≈ 11 min), plan B, répartition de la parole |
-| Vérifications réelles | `data_validation` : 0 erreur bloquante, 4 avertissements · pipeline phase 1 : Gate FAIL, 8 contrôles sur 9 (équité âge 0,635 > 0,30) · pipeline avec fichier absent : `failed` + `failure.json`, code de sortie 1 · `release --run-id 20261213T140010Z-42638f` : « Aucune approbation pour ce run : déploiement interdit » (PENDING) · `tests/test_orchestration.py` : 7 passed |
+| Vérifications réelles | `data_validation` : 0 erreur bloquante, 4 avertissements · pipeline phase 1 : Gate FAIL, 8 contrôles sur 9 (équité âge 0,635 > 0,30) · pipeline avec fichier absent : `failed` + `failure.json`, code de sortie 1 · `release --run-id 20261213T140010Z-42638f` : « Aucune approbation pour ce run : déploiement interdit » (PENDING) · `tests/test_orchestration.py` : 7 passed (9 après A-12) |
 | Dépendances | Séquence 5 (React) → PR #8 ; séquence 9 (Docker/K8s) → agent Release du membre 2 ; sinon plan B (captures) |
 | Statut | ✅ Script prêt ; répétition chronométrée à faire |
+
+#### Étape A-12 — Intégration de l'Agent Release (PR #12) et notification d'échec en phase 2
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` (PR #12 du membre 2 fusionnée dedans, commit `34c8483`) |
+| Relecture de la PR #12 (membre 1) | `src/agents/release_agent.py` : télécharge depuis MinIO `models/<model_run_id>/model.joblib`, `reports/<run_id>/gate_decision.json` et `approval.json` (mêmes noms que ceux déposés par nos agents), recalcule le SHA-256, vérifie run + modèle + PASS du Gate, puis `verify_approval`. Toute erreur → `failed` / `FAILED`. Suite complète sur sa branche : 135 passed ; aucun conflit |
+| Manque corrigé (membre 1) | En phase 2, un échec (contrôle d'approbation ou Release) terminait le graphe sans notification. Ajout de `notify_release_failure` dans `nodes.py` : écrit `failure.json` **sans réécrire** `pipeline_state.json` (sinon le résumé de phase 1 serait écrasé et une nouvelle tentative impossible). Le nœud Release est chronométré dans la trace comme les autres agents |
+| Tests | +2 dans `tests/test_orchestration.py` : MinIO injoignable pendant le Release → `failed`, `failure.json` (étape `release`), résumé intact ; résumé de phase 1 absent → `failed`, `failure.json` (étape `approval`). Suite complète : **137 passed** |
+| Vérification réelle | `python -m src.orchestration.run release --run-id 20261213T140010Z-42638f` → toujours « Aucune approbation pour ce run : déploiement interdit » (PENDING) |
+| Statut | ✅ ; déploiement Docker/Kubernetes effectif encore à brancher par le membre 2 (la trace dit « déploiement non exécuté ») |
 
 ### Membre 2 — PC B
 
@@ -429,6 +441,9 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #7 | `feature/data-validation` → `main` | Agents Data et Training (nœuds LangGraph, testés avec MinIO), analyse d'équité A-4.4, contrat n°2 `pipeline_state.md` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `51aed0b`) |
 | #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ☐ | ____/____/____ |
 | #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | 13/12/2026 (squash, commit `8f34786`) |
+| #10 | `feature/comparison` → `main` | Comparaison classique vs agentique, brouillon du rapport, figures | | ✅ | 13/12/2026 (merge commit `854677f`, par le membre 2) |
+| #11 | `feature/integration` → `main` | Graphe LangGraph officiel avec les vrais agents (2 phases), D15, script de démo, Agent Release | | | ____/____/____ |
+| #12 | `feature/release-agent` → `feature/integration` | Agent Release (vérification SHA-256 + Gate + approbation) | Membre 1 : approuvée (135 tests) | ✅ 2/2 | 13/12/2026 (merge commit `34c8483`) |
 
 ---
 

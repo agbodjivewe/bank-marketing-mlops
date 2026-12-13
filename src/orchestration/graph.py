@@ -9,8 +9,9 @@ Phase 1 : START → data → training → qa ─PASS→ await_approval → FIN
 Entre les deux : l'humain approuve ou rejette dans l'interface React
 (écrit reports/<pipeline_run_id>/approval.json).
 
-Phase 2 : START → check_approval ─approuvé→ release → FIN
-                                 └sinon──→ FIN (rejeté, en attente ou invalide)
+Phase 2 : START → check_approval ─approuvé→ release ─OK→ FIN
+                                 ├sinon──→ FIN (rejeté, en attente ou invalide)
+           (contrôle ou Release en échec) ──────────→ notify_failure → FIN
 """
 
 from __future__ import annotations
@@ -54,11 +55,15 @@ def build_release_graph():
     """Phase 2 : contrôle de l'approbation, puis release."""
     graph = StateGraph(PipelineState)
     graph.add_node("check_approval", nodes.check_approval)
-    graph.add_node("release", nodes.release)
+    graph.add_node("release", nodes.timed("Agent Release", nodes.release))
+    graph.add_node("notify_failure", nodes.notify_release_failure)
     graph.add_edge(START, "check_approval")
     graph.add_conditional_edges("check_approval", nodes.route_after_approval,
-                                {"approved": "release", "stop": END, "failed": END})
-    graph.add_edge("release", END)
+                                {"approved": "release", "stop": END,
+                                 "failed": "notify_failure"})
+    graph.add_conditional_edges("release", nodes.route_after_agent,
+                                {"ok": END, "failed": "notify_failure"})
+    graph.add_edge("notify_failure", END)
     return graph.compile()
 
 
