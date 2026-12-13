@@ -50,9 +50,9 @@
 | 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
 || 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ✅ Réalisé et fusionné (PR #4) | 11/12/2026 |
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
-| 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | 🔄 PR #8 ouverte ; reste l'intégration avec le pipeline | ____/____/____ |
+| 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | 🔄 Réalisé et fusionné (PR #4) ; reste l'adaptation au seuil par tranche d'âge (D13) | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
-| 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | ☐ | ____/____/____ |
+| 5 | Interface React + API FastAPI + Approve/Reject | M3 | Quality Gate | 🔄 PR #8 ouverte ; reste l'intégration avec le pipeline | ____/____/____ |
 | 5 | Agent Release (Docker + Kubernetes) | M2 | Approbation humaine | ☐ | ____/____/____ |
 | 6 | FastAPI | ______ | ______ | ☐ | ____/____/____ |
 | 6 | GitHub Actions (CI/CD) | ______ | ______ | ☐ | ____/____/____ |
