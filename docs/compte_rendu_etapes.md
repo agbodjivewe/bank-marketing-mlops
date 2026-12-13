@@ -211,8 +211,9 @@ Modifications apportées au contrat après discussion :
 | Entraînement réel | Run MLflow `9f22c7cc0e864c8aa8ac1683af48476d`, 11,5 s, HistGradientBoosting, SHA-256 modèle `90a32749…e93a`. Seuils trouvés identiques à l'analyse ; scores test identiques au tableau de la section 5 (balanced accuracy : 0,7141 au lieu de 0,7437) |
 | Compatibilité avec l'Agent QA | `run_qa` actuel fonctionne avec ce modèle mais applique encore 0,5 → Gate FAIL. En simulant un seuil par client (métriques + `compute_fairness(threshold=tableau)`), `evaluate_gate` du membre 3 donne **PASS, 9 règles sur 9** |
 | Seuil unique et égalité des chances (13/12/2026) | Question du membre 3 : « seuils par âge OU égalité des chances ? ». Mesure hors-pli sur le train : pour tous les seuils uniques qui respectent F1/precision/recall (0,45 à 0,75), l'écart de recall entre tranches d'âge vaut 0,37 à 0,45 (ex. seuil 0,60 : 60+ 90 %, 30-44 45 %). Avec les seuils par âge : 0,179. L'égalité des chances est donc une **mesure**, pas une alternative : sans seuils par âge, le modèle échoue aussi à cette mesure |
+| Méthode sans règle liée à l'âge : ExponentiatedGradient (13/12/2026) | Demandée par le membre 2. Fairlearn, contrainte d'équité pendant l'entraînement (HistGB, `difference_bound=0.05`, 30 itérations), l'âge n'est utilisé qu'à l'entraînement. Hors-pli sur le train uniquement. **Parité démographique** : PR-AUC 0,286, F1 ≤ 0,388, et 0 % des 60+ sélectionnés au seuil 0,5 (écart inversé). **Égalité des chances** : meilleur point au seuil 0,7 → F1 0,407, précision 0,372, rappel 0,449, écart de sélection âge 0,226, écart de rappel 0,106, mais **PR-AUC 0,303 < 0,40** (le modèle mélange des classifieurs : ses scores sont grossiers). Aucune méthode sans règle liée à l'âge ne respecte toutes les règles du Gate |
 | Points à décider en équipe | (1) Accepter qu'un seuil dépende explicitement de l'âge (traitement différencié). (2) Adapter `run_qa` du membre 3, qui applique aujourd'hui un seuil unique de 0,5. (3) Garder la parité démographique ou passer à l'égalité des chances (recall par groupe) |
-| Statut | 🔄 Code côté membre 1 prêt et testé (branche `feature/fairness-thresholds`, PR séparée) ; à fusionner seulement si l'équipe valide ; reste l'adaptation de `run_qa` (membre 3) |
+| Statut | ❌ Non retenu (décision D15, 13/12/2026) : expérience documentée dans le rapport ; branche `feature/fairness-thresholds` conservée mais non fusionnée |
 
 #### Étape A-6 — Proposition d'état partagé LangGraph (contrat n°2)
 
@@ -248,7 +249,8 @@ Modifications apportées au contrat après discussion :
 | Méthode | Même code métier pour les deux approches, seule l'orchestration change. 5 exécutions nominales par approche, en alternance ; 3 incidents provoqués (fichier absent, `train.csv` modifié entre Data et Training, MinIO injoignable) ; un dossier de travail par exécution ; vrai dataset et vrai MinIO |
 | Tests | 3 nouveaux tests · suite complète sur `main` : 128 passed |
 | Résultats | Voir section 5, « Comparaison approche classique vs agentique » |
-| Statut | ✅ Première mesure faite ; à refaire avec le graphe officiel du membre 2 |
+| Mesure avec le graphe officiel (13/12/2026) | `src/comparison/agentic_pipeline.py` utilise désormais `build_pipeline_graph` (paramètre facultatif `data_agent` pour simuler l'incident). Nominal, médiane (min-max) : classique 9,42 s (9,35-9,76), agentique 9,38 s (9,28-11,28 ; une seule exécution à 11,28 s). Incidents : identiques à la 1ʳᵉ série (plante / arrêt propre + notification ; MinIO 18,46 s / 18,49 s). Code : 44 lignes / 194 lignes (graph + state + nodes, phases 1 et 2). Détail : `artifacts/comparison/20261213T141718Z/` |
+| Statut | ✅ Mesure définitive faite avec le graphe officiel |
 
 #### Étape A-9 — Brouillon du rapport final
 
@@ -361,11 +363,11 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 
 | Critère | Classique (script séquentiel) | Agentique (LangGraph) |
 |---|---|---|
-| Temps d'exécution total (nominal, 5 exécutions, médiane) | 9,55 s (9,40 à 9,99) | 9,47 s (9,44 à 9,68) : pas d'écart mesurable, le coût de LangGraph est négligeable devant l'entraînement (~8,6 s) |
+| Temps d'exécution total (nominal, 5 exécutions, médiane, graphe officiel) | 9,42 s (9,35 à 9,76) | 9,38 s (9,28 à 11,28) : pas d'écart mesurable, le coût de LangGraph est négligeable devant l'entraînement (~8,6 s). 1ʳᵉ série (graphe provisoire) : 9,55 s / 9,47 s |
 | Traçabilité des décisions | Quelques `print` ; en cas d'échec, seulement l'exception Python. L'étape en cause se devine d'après le dernier message affiché | État final structuré : `status`, `current_step`, `errors` attribués à un agent, `trace` avec la durée de chaque agent (ex. Data 0,55 s, Training 8,56 s, QA + Gate 0,34 s) |
 | Gestion des échecs (fichier absent, `train.csv` modifié, MinIO injoignable) | Les 3 incidents sont détectés, mais le script **plante** (exception non gérée) ; aucune notification | Les 3 incidents sont détectés au même endroit ; arrêt **propre** (`status=failed`), étape identifiée, `failure.json` écrit (notification) |
 | Contrôle des permissions | Un seul processus qui détient tous les accès | Non mesuré : dans notre version, les agents utilisent encore le même compte MinIO. Le découpage en agents rend possible un compte par agent (travail sécurité du membre 2) |
-| Effort de maintenance | 44 lignes de code d'orchestration | 120 lignes (graphe temporaire) : 2,7 fois plus, mais ajouter une étape = 1 nœud + 1 arête, sans toucher aux autres |
+| Effort de maintenance | 44 lignes de code d'orchestration (phase 1) | 194 lignes (graphe officiel, phases 1 et 2 avec approbation et release) ; ajouter une étape = 1 nœud + 1 arête, sans toucher aux autres |
 | Observations | MinIO injoignable : 18,5 s d'attente (nouvelles tentatives du client MinIO) avant l'échec, dans les **deux** approches. Piste : vérifier MinIO au démarrage pour échouer tout de suite | Mesures avec un graphe temporaire (`src/comparison/agentic_pipeline.py`) ; à refaire avec le graphe officiel du membre 2. Gate FAIL dans tous les essais nominaux (équité, seuils par âge pas encore dans `main`) |
 
 Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`), commande `python -m src.comparison.benchmark --repeats 5`, PC A, 13/12/2026.
@@ -388,8 +390,9 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D10 | 07/12/2026 | Modèles comparés en validation croisée sur le train ; `test.csv` réservé à l'évaluation finale | Comparer directement sur le test | Choisir le modèle sur le test rendrait le score final trop optimiste | M1 |
 | D11 | 07/12/2026 | Modèle choisi automatiquement selon la PR-AUC en validation croisée | F1, recall | La PR-AUC ne dépend pas du seuil de décision et convient aux classes déséquilibrées | M1 |
 | D12 | 09/12/2026 | Interface de supervision et d'approbation en React (dossier `frontend/`), via une API FastAPI qui réutilise `src/qa/approval.py` ; Streamlit conservé tant que React n'est pas validé | Garder Streamlit (cité par le sujet) | Accord des 3 membres le 09/12/2026. Les règles d'approbation restent côté serveur : le navigateur ne peut pas les contourner. À confirmer auprès du professeur ; ajoute Node.js à installer | Équipe |
-| D13 | 12/12/2026 | PROPOSÉ : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | À valider par l'équipe |
-| D14 | | | | | |
+| D13 | 12/12/2026 | NON RETENU (voir D15) — proposition : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | À valider par l'équipe |
+| D15 | 13/12/2026 | **Option B** : aucune correction d'équité retenue ; le modèle reste refusé par le Quality Gate ; les expériences (seuils par âge, ExponentiatedGradient, ThresholdOptimizer, retrait de `age`, seuil unique) sont présentées dans le rapport | A : seuils par âge (D13) | Membre 2 : règle de décision dépendant directement de l'âge, baisse du recall (0,639 → 0,508), aucune méthode sans âge n'atteint la PR-AUC de 0,40. Pas d'unanimité pour A (M1 et M3 favorables) → option prudente. `run_qa` n'est pas modifié ; la PR brouillon `feature/fairness-thresholds` n'est pas fusionnée | Équipe |
+| D16 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 

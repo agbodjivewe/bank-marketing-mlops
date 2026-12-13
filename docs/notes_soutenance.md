@@ -128,19 +128,18 @@ Le modèle conseille d'appeler 77 % des 60 ans et plus, mais seulement 14 % des 
 âgés souscrivent vraiment plus souvent (33 % contre 10 %), mais le modèle amplifie cet écart. Lors
 d'un essai, le Quality Gate a donc refusé le modèle.
 
-**Comment j'ai réduit cet écart (étape A-4.4)**
+**Ce que nous avons essayé (étape A-4.4) et ce que l'équipe a décidé (D15)**
 - Limite naturelle : même un modèle parfait aurait un écart de 0,24, car les taux réels diffèrent.
-  Exiger un écart nul reviendrait à ignorer la réalité.
-- Ce qui ne marche pas : changer le seuil unique (on ne respecte jamais toutes les règles à la
-  fois), ou retirer `age` (l'âge se devine via `job=retired`, etc. : écart encore 0,52).
-- Ce qui marche : un seuil de décision par tranche d'âge (0,65 / 0,60 / 0,575 / 0,825), choisi
-  sur le train par validation croisée, puis testé une seule fois. Sur le test : écart 0,635 → 0,239,
-  F1 0,459 → 0,482, recall 0,639 → 0,508. Toutes les règles du Gate passent.
-- Le prix : on trouve moins de souscripteurs (recall plus bas), et la décision utilise l'âge
-  explicitement. C'est un choix à assumer en équipe, pas une décision purement technique.
-- Dans le code : l'Agent Training cherche lui-même les seuils à chaque entraînement et les
-  enregistre dans `training_result.json` et MLflow. Le modèle sauvegardé contient ses seuils :
-  impossible de déployer le modèle sans eux. Les probabilités restent inchangées (PR-AUC identique).
+- 5 corrections testées, toutes choisies sur le train (hors-pli), le test jamais utilisé pour choisir :
+  seuil unique (jamais conforme), retrait de `age` (écart 0,52 : l'âge se devine via `job=retired`),
+  ThresholdOptimizer (F1 0,37), ExponentiatedGradient (équité imposée pendant l'entraînement : au
+  mieux PR-AUC 0,30 < 0,40), seuils par tranche d'âge (seule option conforme : écart 0,635 → 0,239,
+  mais recall 0,639 → 0,508 et règle de décision fondée sur l'âge).
+- **Décision de l'équipe : aucune correction retenue, le modèle reste bloqué par le Gate.** Raison :
+  une règle de décision qui dépend directement d'une caractéristique sensible, même en prospection,
+  demande un accord unanime ; nous ne l'avions pas. Deux membres y étaient favorables, un non.
+- Le message à faire passer : un pipeline MLOps ne garantit pas qu'un bon modèle existe, il garantit
+  qu'un modèle non conforme ne part pas en production. C'est exactement ce qui s'est passé.
 
 **Mes agents (Data et Training)**
 Ce sont deux fonctions que LangGraph appelle à tour de rôle. Chacune reçoit l'état partagé du
@@ -186,7 +185,7 @@ transmet le modèle approuvé au lieu de le réentraîner ailleurs.
 
 **Pourquoi ne pas simplement relever le seuil d'équité du Gate à 0,70 ?**
 Ce serait changer la règle pour que le modèle passe : le Gate ne protégerait plus rien. On a gardé
-la règle et modifié le modèle.
+la règle, et le modèle reste refusé tant qu'on n'a pas mieux.
 
 **La parité démographique est-elle la bonne mesure ?**
 Pas forcément : elle demande le même taux de sélection partout, alors que les taux réels
@@ -201,7 +200,7 @@ installe les versions fixées dans `requirements.txt`. Le workflow n'a que le dr
 (moindre privilège).
 
 **L'approche agentique est-elle plus lente ?**
-Non, pas de façon mesurable : 9,47 s contre 9,55 s (médianes sur 5 exécutions). L'entraînement
+Non, pas de façon mesurable : 9,38 s contre 9,42 s (médianes sur 5 exécutions, graphe officiel). L'entraînement
 prend à lui seul environ 8,6 s ; le coût de LangGraph est négligeable à côté.
 
 **Alors, qu'apporte-t-elle vraiment ?**
@@ -212,7 +211,8 @@ l'étape fautive. Le graphe s'arrête proprement, dit quelle étape a échoué e
 notification, et garde la trace de ce qui a réussi avant (avec les durées).
 
 **Et le prix à payer ?**
-2,7 fois plus de code d'orchestration (120 lignes contre 44). En échange, ajouter une étape revient
+Plus de code d'orchestration (194 lignes contre 44), mais il couvre aussi l'approbation, le
+release et la notification, que le script classique n'a pas. En échange, ajouter une étape revient
 à ajouter un nœud et une arête, sans toucher au reste.
 
 **Un défaut découvert grâce à la mesure ?**
@@ -226,3 +226,13 @@ réessaie). On pourrait vérifier MinIO dès le démarrage pour échouer tout de
 - Le découpage est aléatoire et non chronologique : il ne mesure pas l'évolution dans le temps.
 - `day`, `month` et `campaign` décrivent le dernier contact. Pour une vraie prédiction avant
   l'appel, il faut les connaître au moment où l'appel est planifié.
+
+**Pourquoi ne pas avoir adopté les seuils par âge, puisqu'ils passaient le Gate ?**
+Parce que respecter les chiffres ne suffit pas : la règle « on n'appelle les 60+ qu'au-dessus de
+0,825 » traite les clients différemment selon leur âge. L'équipe n'était pas unanime ; nous avons
+choisi la prudence et documenté l'expérience. C'est un choix humain, que l'outil ne peut pas faire.
+
+**Alors votre démo ne déploie rien ?**
+Le vrai modèle est bloqué, et c'est voulu. Le chemin « approbation → déploiement » est prouvé par
+les tests automatiques (approbation valide, rejet, attente, modèle remplacé après approbation → refusé)
+et par les runs de démonstration de l'interface, signalés « données simulées ».

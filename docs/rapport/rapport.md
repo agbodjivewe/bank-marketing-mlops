@@ -29,9 +29,12 @@ d'étude est la prédiction de la souscription à un dépôt à terme, sur le je
 
 Le meilleur modèle, un HistGradientBoosting, obtient sur le jeu de test une PR-AUC de 0,463 et un
 F1 de 0,459. Le Quality Gate a pourtant refusé ce modèle : il conseillait d'appeler 77 % des clients
-de 60 ans et plus, contre 14 % des 45-59 ans. Des seuils de décision par tranche d'âge, choisis sur
-le jeu d'entraînement, ramènent cet écart à 0,239. Toutes les règles du Gate sont alors respectées,
-au prix d'un rappel plus bas (0,508 au lieu de 0,639).
+de 60 ans et plus, contre 14 % des 45-59 ans. Nous avons testé cinq corrections. Des seuils de
+décision par tranche d'âge respectent toutes les règles (écart ramené à 0,239), mais au prix d'un
+rappel plus bas (0,508 au lieu de 0,639) et d'une règle de décision qui dépend explicitement de l'âge.
+Aucune méthode sans règle liée à l'âge ne satisfait toutes les règles. L'équipe a donc choisi de **ne
+retenir aucune correction** : le modèle reste refusé par le Gate. Le pipeline a joué son rôle en
+bloquant automatiquement un modèle performant mais inéquitable.
 
 Nous avons aussi mesuré l'approche agentique face à un script séquentiel classique. Les temps
 d'exécution sont équivalents (9,47 s contre 9,55 s). La différence tient à la gestion des échecs :
@@ -72,7 +75,7 @@ de façon que :
 3. Un Agent QA et un Quality Gate déclaratif (fichier YAML) qui contrôlent les performances, la
    fuite de données, la régression et l'équité, puis une approbation humaine liée à l'empreinte
    exacte du modèle.
-4. Une analyse d'équité qui a conduit à des seuils de décision par tranche d'âge.
+4. Une analyse d'équité comparant cinq corrections, et la décision argumentée de n'en retenir aucune.
 5. Une comparaison mesurée entre l'orchestration agentique et un script classique.
 6. Une intégration continue (GitHub Actions) qui teste automatiquement chaque modification.
 
@@ -253,21 +256,23 @@ déployer et vérifier l'approbation.
 > déclaratives, empreinte de la configuration), le refus d'écraser une décision, et l'interface React
 > + API FastAPI (captures d'écran).
 
-### 3.5 Équité : seuils de décision par tranche d'âge
+### 3.5 Équité : corrections testées
 
 Le modèle initial ne respectait pas la règle d'équité sur l'âge (section 4.4). Nous avons comparé
-quatre corrections, **toutes choisies sur des prédictions hors-pli du jeu d'entraînement** :
+cinq corrections, **toutes choisies sur des prédictions hors-pli du jeu d'entraînement** :
 1. un seuil unique, plus haut ou plus bas ;
 2. le retrait de la variable `age` ;
 3. le post-traitement `ThresholdOptimizer` de Fairlearn [10] ;
-4. un seuil de décision par tranche d'âge (<30, 30-44, 45-59, 60+).
+4. l'apprentissage sous contrainte `ExponentiatedGradient` de Fairlearn [10] : l'équité est imposée
+   pendant l'entraînement, et la décision finale ne contient aucune règle liée à l'âge ;
+5. un seuil de décision par tranche d'âge (<30, 30-44, 45-59, 60+).
 
 Pour la dernière option, une recherche en grille teste toutes les combinaisons de seuils (de 0,30 à
 0,95 par pas de 0,025, soit 531 441 combinaisons). Elle retient celle qui maximise le F1, à condition
 que l'écart de sélection entre tranches reste ≤ 0,25 (marge de 0,05 sous la règle du Gate) et que la
 précision, le rappel et le F1 atteignent leurs minimums. La règle de choix a été fixée **avant** de
-consulter le jeu de test. Le modèle enregistré embarque ses seuils : il ne peut pas être déployé
-sans eux.
+consulter le jeu de test. Cette option est implémentée (`GroupThresholdClassifier`, branche
+`feature/fairness-thresholds`) mais **n'a pas été intégrée** (décision D15, section 4.4).
 
 ### 3.6 Stockage et infrastructure
 
@@ -376,13 +381,15 @@ le jeu d'entraînement), puisque les taux réels diffèrent. La règle ne laisse
 | Seuil unique | Aucun seuil ne respecte toutes les règles. Ex. : 0,80 → écart 0,352, rappel 0,351 |
 | Retirer `age` | Écart encore de 0,516 : l'âge se devine par d'autres variables (`job=retired`…) |
 | `ThresholdOptimizer` (parité démographique) | Écart 0,014, mais F1 0,372 et précision 0,262, sous les seuils |
-| **Seuils par tranche d'âge** | Seuils retenus : 0,65 / 0,60 / 0,575 / 0,825 |
+| `ExponentiatedGradient`, parité démographique | PR-AUC 0,286, F1 ≤ 0,388 ; au seuil 0,5, 0 % des 60 ans et plus sélectionnés (écart inversé) |
+| `ExponentiatedGradient`, égalité des chances | Au seuil 0,7 : F1 0,407, précision 0,372, rappel 0,449, écart de sélection 0,226, écart de rappel 0,106 — mais **PR-AUC 0,303 < 0,40** |
+| **Seuils par tranche d'âge** | Respecte toutes les règles. Seuils : 0,65 / 0,60 / 0,575 / 0,825 |
 
 Le passage à l'égalité des chances ne dispense pas de corriger. Avec un seuil unique, tous les seuils
 qui respectent les règles de performance (de 0,45 à 0,75) laissent un écart de rappel de 0,37 à 0,45
 entre tranches d'âge.
 
-**Modèle avec seuils par tranche d'âge, jeu de test (évaluation unique) :**
+**Expérience : modèle avec seuils par tranche d'âge, jeu de test (évaluation unique) :**
 
 | Mesure | Seuil 0,5 | Seuils par âge | Règle du Gate |
 |---|---|---|---|
@@ -401,15 +408,30 @@ seuils par âge, comparée au taux réel de souscription. Avant correction, le m
 des 60 ans et plus, alors que 33 % souscrivent ; après correction, la sélection suit de près le taux
 réel.*
 
+**Décision de l'équipe (D15).** Aucune correction n'est retenue pour la production. Les seuils par âge
+sont la seule option qui respecte toutes les règles, mais ils font baisser le rappel et introduisent
+une règle de décision fondée directement sur une caractéristique personnelle sensible. Or, même en
+prospection commerciale, choisir qui contacter reste une décision qui mérite cette prudence. Les
+méthodes qui n'utilisent pas l'âge dans la décision n'atteignent pas la PR-AUC exigée. Plutôt que
+d'assouplir une règle pour faire passer le modèle, nous laissons le Quality Gate le refuser : c'est
+précisément le rôle de ce contrôle. Un point a fait débat dans l'équipe : deux membres jugeaient les
+seuils par âge acceptables dans ce contexte, le troisième non. Faute d'accord unanime, la solution la
+plus prudente l'a emporté.
+
 ### 4.5 Décision du Quality Gate et approbation
 
 | Modèle | Décision | Règles en échec |
 |---|---|---|
 | Seuil 0,5 | FAIL | Écart de sélection selon l'âge (0,635 > 0,30) ; 8 règles sur 9 respectées |
-| Seuils par âge (calcul simulé du Gate, `run_qa` pas encore adapté) | PASS | Aucune, 9 sur 9 |
+| Expérience non retenue : seuils par âge (calcul simulé du Gate) | PASS | Aucune, 9 sur 9 |
+| Pipeline complet LangGraph, run `20261213T140010Z-42638f` (13/12/2026) | **FAIL** | Équité selon l'âge : le pipeline s'arrête, aucune approbation n'est possible |
 
-> 🟡 **À compléter par le membre 3** : exécution réelle du Gate avec `run_qa` adapté, puis
-> approbation depuis l'interface React (capture, `approval.json`).
+Le modèle réel n'étant jamais approuvable, le chemin « approbation → Release » est démontré par les
+tests automatiques (approbation valide, rejet, absence d'approbation, modèle remplacé après
+approbation) et par les runs de démonstration de l'interface, signalés « données simulées ».
+
+> 🟡 **À compléter par le membre 3** : captures de l'interface React (run réel en GATE_FAIL, run
+> simulé approuvé).
 
 ### 4.6 Déploiement
 
@@ -420,16 +442,19 @@ réel.*
 
 ## 5. Comparaison : approche classique et approche agentique
 
-Mesures du 13/12/2026 sur le jeu complet, avec un vrai serveur MinIO. Le graphe utilisé est une
-version temporaire conforme au contrat d'état partagé ; les mesures seront refaites avec le graphe
-final (_à mettre à jour_).
+Mesures du 13/12/2026 sur le jeu complet, avec un vrai serveur MinIO, et avec le **graphe LangGraph
+officiel** du pipeline (phase 1). Une première série, faite avec un graphe provisoire, avait donné
+des résultats équivalents (médianes 9,55 s et 9,47 s).
 
 **Temps d'exécution (5 exécutions normales chacune) :**
 
 | Approche | Médiane | Min | Max |
 |---|---|---|---|
-| Classique | 9,55 s | 9,40 s | 9,99 s |
-| Agentique | 9,47 s | 9,44 s | 9,68 s |
+| Classique | 9,42 s | 9,35 s | 9,76 s |
+| Agentique | 9,38 s | 9,28 s | 11,28 s |
+
+Une exécution agentique a pris 11,28 s : les quatre autres sont entre 9,28 et 9,47 s. Cet écart
+isolé vient de l'entraînement, pas de l'orchestration.
 
 **Incidents provoqués :**
 
@@ -437,16 +462,16 @@ final (_à mettre à jour_).
 |---|---|---|
 | Fichier de données absent | Exception non gérée | Arrêt propre à l'étape `data`, notification |
 | `train.csv` modifié après la préparation | Exception non gérée (empreinte différente) | Arrêt propre à l'étape `training`, notification |
-| MinIO injoignable | Exception après 18,5 s | Arrêt propre après 18,6 s, notification |
+| MinIO injoignable | Exception après 18,5 s | Arrêt propre après 18,5 s, notification |
 
 **Synthèse :**
 
 | Critère | Classique | Agentique |
 |---|---|---|
-| Temps | Équivalent | Équivalent : le coût de LangGraph est négligeable devant l'entraînement (≈ 8,6 s) |
+| Temps (médiane) | 9,42 s | 9,38 s : équivalent, le coût de LangGraph est négligeable devant l'entraînement (≈ 8,6 s) |
 | Détection des incidents | Les 3 | Les 3, au même endroit (les contrôles sont dans les agents) |
 | Après un échec | Le script plante ; l'étape fautive se devine d'après le dernier message affiché | Étape identifiée, erreur attribuée à un agent, notification, trace des étapes réussies avec leur durée |
-| Code d'orchestration | 44 lignes | 120 lignes (×2,7) ; ajouter une étape = un nœud et une arête |
+| Code d'orchestration | 44 lignes (phase 1 seulement) | 194 lignes (×4,4), mais qui couvrent aussi la phase 2 (contrôle d'approbation avec SHA-256 recalculé, release) et la notification d'échec ; ajouter une étape = un nœud et une arête |
 | Permissions | Un seul processus détient tous les accès | Le découpage permet un compte par agent (non encore mis en place) |
 
 **Interprétation.** L'approche agentique ne détecte pas mieux les problèmes : les contrôles
@@ -465,15 +490,14 @@ révélé un défaut commun aux deux approches : lorsque MinIO est en panne, le 
   il ne mesure pas la dérive dans le temps.
 - **Variables du dernier contact.** `day`, `month` et `campaign` décrivent le contact en cours. Pour
   une vraie prédiction avant l'appel, il faut les connaître au moment où l'appel est planifié.
-- **Équité.** Les seuils par âge utilisent explicitement l'âge dans la décision. C'est défendable
-  ici : il s'agit de choisir qui appeler, aucun service n'est refusé, et l'âge était déjà une variable
-  du modèle. Ce serait beaucoup plus discutable pour un octroi de crédit. Les seuils ont un coût : le
-  rappel passe de 0,639 à 0,508. Le seuil de 0,30 du Gate reste provisoire, et la marge par rapport
-  à la limite naturelle (0,244) est faible.
+- **Équité.** Le modèle actuel n'est pas déployable : il ne respecte pas la règle d'équité selon
+  l'âge, et aucune des corrections testées n'a été retenue. Le seuil de 0,30 du Gate reste provisoire,
+  et la marge par rapport à la limite naturelle (0,244) est faible. D'autres pistes restent à explorer :
+  d'autres variables, un rééquilibrage des données, d'autres modèles sous contrainte.
 - **Choix du modèle.** La forêt aléatoire et le HistGradientBoosting sont à égalité en PR-AUC ; le
   choix entre les deux est peu significatif.
-- **Comparaison.** Mesures sur un seul PC, avec un graphe temporaire ; tous les essais normaux
-  aboutissent à un FAIL du Gate, car les seuils par âge n'étaient pas encore intégrés.
+- **Comparaison.** Mesures sur un seul PC ; tous les essais normaux aboutissent à un FAIL du Gate
+  (équité), la phase 2 n'est donc pas incluse dans les temps mesurés.
 - **Sécurité.** Pas d'authentification de l'approbateur dans l'interface ; les agents partagent
   encore le même compte MinIO.
 
@@ -486,13 +510,14 @@ révélé un défaut commun aux deux approches : lorsque MinIO est en panne, le 
 Nous avons construit un pipeline dans lequel chaque artefact est identifié par son empreinte, chaque
 étape est confiée à un agent limité à son rôle, et aucun modèle ne peut être approuvé sans avoir
 passé un contrôle qualité automatique. Le Quality Gate a joué son rôle : il a refusé un modèle
-performant mais inéquitable. La correction qui en a découlé, des seuils de décision par tranche
-d'âge choisis sans toucher au jeu de test, a rendu le modèle conforme à toutes les règles, au prix
-d'un rappel plus faible. La comparaison mesurée montre que l'orchestration agentique ne coûte rien
+performant mais inéquitable. Parmi les cinq corrections testées sans toucher au jeu de test, seule
+une règle de décision fondée sur l'âge respectait toutes les exigences ; l'équipe a préféré ne pas
+l'adopter et laisser le modèle bloqué. Un pipeline MLOps ne garantit pas qu'un bon modèle existe :
+il garantit qu'un modèle non conforme ne parte pas en production. La comparaison mesurée montre que l'orchestration agentique ne coûte rien
 en temps d'exécution et apporte surtout un arrêt propre et un diagnostic clair en cas d'échec.
 
 **Perspectives :**
-- brancher les agents dans le graphe final et mesurer à nouveau la comparaison ;
+- trouver un modèle qui respecte à la fois les règles de performance et d'équité ;
 - un compte MinIO par agent, et l'authentification de l'approbateur ;
 - vérifier MinIO au démarrage du pipeline ;
 - surveiller le modèle en production (dérive des données, stabilité de l'équité) ;

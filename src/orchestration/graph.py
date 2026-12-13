@@ -23,10 +23,14 @@ from src.orchestration import nodes
 from src.orchestration.state import PipelineState
 
 
-def build_pipeline_graph():
-    """Phase 1 : de la donnée brute à la décision du Quality Gate."""
+def build_pipeline_graph(data_agent=None):
+    """Phase 1 : de la donnée brute à la décision du Quality Gate.
+
+    data_agent : remplace l'Agent Data (sert uniquement aux tests et à la mesure
+    des incidents) ; par défaut, run_data_agent.
+    """
     graph = StateGraph(PipelineState)
-    graph.add_node("data", nodes.timed("Agent Data", run_data_agent))
+    graph.add_node("data", nodes.timed("Agent Data", data_agent or run_data_agent))
     graph.add_node("training", nodes.timed("Agent Training", run_training_agent))
     graph.add_node("qa", nodes.timed("Agent QA + Quality Gate", nodes.run_qa_node))
     graph.add_node("notify_failure", nodes.notify_failure)
