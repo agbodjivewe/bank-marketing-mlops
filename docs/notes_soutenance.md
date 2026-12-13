@@ -200,6 +200,25 @@ React, plus la compilation. Une PR qui casse quelque chose apparaît en rouge av
 installe les versions fixées dans `requirements.txt`. Le workflow n'a que le droit de lire le code
 (moindre privilège).
 
+**L'approche agentique est-elle plus lente ?**
+Non, pas de façon mesurable : 9,47 s contre 9,55 s (médianes sur 5 exécutions). L'entraînement
+prend à lui seul environ 8,6 s ; le coût de LangGraph est négligeable à côté.
+
+**Alors, qu'apporte-t-elle vraiment ?**
+Pas une meilleure détection : les deux approches repèrent les mêmes incidents, au même endroit, car
+les contrôles (SHA-256, validation) sont dans les agents eux-mêmes. La différence est ce qui se
+passe **après** la détection. Le script classique plante avec une exception, et il faut deviner
+l'étape fautive. Le graphe s'arrête proprement, dit quelle étape a échoué et pourquoi, écrit une
+notification, et garde la trace de ce qui a réussi avant (avec les durées).
+
+**Et le prix à payer ?**
+2,7 fois plus de code d'orchestration (120 lignes contre 44). En échange, ajouter une étape revient
+à ajouter un nœud et une arête, sans toucher au reste.
+
+**Un défaut découvert grâce à la mesure ?**
+Quand MinIO est en panne, les deux approches attendent 18,5 s avant d'échouer (le client MinIO
+réessaie). On pourrait vérifier MinIO dès le démarrage pour échouer tout de suite.
+
 ## 6. Limites à reconnaître
 
 - Les données viennent d'une seule banque portugaise (2008-2010) : le modèle ne se généralise pas
