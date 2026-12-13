@@ -1,0 +1,95 @@
+# Intégration continue : à chaque PR vers main (et à chaque fusion dans main),
+# GitHub lance les tests sur une machine Linux neuve. Une PR dont les tests
+# échouent est signalée en rouge avant toute fusion.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: # lancement manuel depuis l'onglet Actions
+
+# Moindre privilège : le workflow lit le code, il ne peut rien écrire dans le dépôt.
+permissions:
+  contents: read
+
+# Un nouveau push sur la même PR annule l'exécution précédente, devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    name: Tests Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11 (même version que les PC de l'équipe)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer les dépendances fixées
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Vérifier qu'aucune dépendance n'est en conflit
+        run: python -m pip check
+
+      - name: Lancer les tests
+        # Aucun secret ni serveur MinIO : les tests créent leurs données
+        # dans des dossiers temporaires et simulent l'envoi vers MinIO.
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend React
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Vérifier que le frontend existe sur cette branche
+        id: frontend
+        working-directory: .
+        run: |
+          if [ -f frontend/package-lock.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Pas de dossier frontend/ sur cette branche : étapes ignorées."
+          fi
+
+      - name: Installer Node.js
+        if: steps.frontend.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances (versions exactes du package-lock.json)
+        if: steps.frontend.outputs.present == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.frontend.outputs.present == 'true'
+        run: npm run lint
+
+      - name: Tests (Vitest)
+        if: steps.frontend.outputs.present == 'true'
+        run: npm test
+
+      - name: Compilation
+        if: steps.frontend.outputs.present == 'true'
+        run: npm run build

@@ -193,6 +193,13 @@ Pas forcément : elle demande le même taux de sélection partout, alors que les
 diffèrent. L'égalité des chances (même recall dans chaque groupe) tient compte de la réalité.
 Avec les seuils par âge, l'écart de recall passe aussi de 0,39 à 0,16.
 
+**À quoi sert GitHub Actions dans votre projet ?**
+À chaque PR, GitHub lance tous les tests sur une machine Linux neuve : 133 tests Python et 8 tests
+React, plus la compilation. Une PR qui casse quelque chose apparaît en rouge avant d'être fusionnée.
+Ça prouve aussi que le projet ne marche pas « seulement sur mon PC » : la machine part de zéro et
+installe les versions fixées dans `requirements.txt`. Le workflow n'a que le droit de lire le code
+(moindre privilège).
+
 ## 6. Limites à reconnaître
 
 - Les données viennent d'une seule banque portugaise (2008-2010) : le modèle ne se généralise pas

@@ -224,6 +224,19 @@ Modifications apportées au contrat après discussion :
 | Prototype | Vrais agents Data + Training dans un `StateGraph` avec vrai MinIO : 15,7 s, `model_sha256` `90a32749…` dans l'état final ; fichier absent → arrêt à `data` avec `status=failed` |
 | Statut | 🔄 Proposition envoyée au membre 2, en attente de sa réponse |
 
+#### Étape A-7 — Intégration continue (GitHub Actions)
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Fichier créé | `.github/workflows/ci.yml` |
+| Déclencheurs | Chaque PR vers `main`, chaque push sur `main`, lancement manuel |
+| Job « Tests Python » | Ubuntu, Python 3.11, `pip install -r requirements.txt`, `pip check`, `pytest` ; cache pip |
+| Job « Frontend React » | Node 24, `npm ci`, lint, Vitest, build ; ignoré proprement si `frontend/` est absent de la branche |
+| Sécurité | `permissions: contents: read` (le workflow ne peut rien écrire dans le dépôt) ; aucun secret ni serveur MinIO nécessaire |
+| Vérification locale | Simulation dans des conteneurs Docker Linux vierges, sur le code de la PR #8 (commit `b830945`, qui contient `main`) : Python 3.11.18, `pip check` OK, **133 passed** ; Node 24.24.0 : lint 0 erreur, **8 tests Vitest passed**, build OK (3 exécutions). Lors de la 1ʳᵉ exécution, un message `errors: [Getter/Setter]` est apparu après le build, sans se reproduire ensuite (codes de sortie 0) : à surveiller au premier passage sur GitHub |
+| Statut | 🔄 À pousser sur la branche `feature/ci` ; validation finale = premier passage vert sur GitHub |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
