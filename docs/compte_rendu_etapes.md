@@ -527,6 +527,7 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #11 | `feature/integration` → `main` | Graphe LangGraph officiel avec les vrais agents (2 phases), D15, script de démo, Agent Release ; `main` fusionné dedans (conflits résolus, commit `412c2b3`) : 145 tests | Membre 2 : approuvée | ✅ 2/2 | 13/12/2026 (merge commit `bba6da8`, par le membre 2) |
 | #12 | `feature/release-agent` → `feature/integration` | Agent Release (vérification SHA-256 + Gate + approbation) | Membre 1 : approuvée (135 tests) | ✅ 2/2 | 13/12/2026 (merge commit `34c8483`) |
 | #13 | `feature/rapport-membre3` → `main` | Rapport : sections du membre 3 (2.6, 3.4, 4.5, 6), références 12 à 15, captures de l'interface (Fig. 4 à 6) | Membre 1 : modifications demandées (mise en page des figures, mention « données simulées ») ; corrigées par M1 dans la #11 | ✅ 2/2 | 13/12/2026 (squash, commit `c70d74e`) |
+| #14 | `docs/final` → `main` | Captures de l'interface sur le run réel (Fig. 7 et 8, section 4.5), fusion de la #11 notée, étape A-13 | Membre 3 : approuvée | ✅ 2/2 | 13/12/2026 (squash, commit `0812912`) |
 
 ---
 
