@@ -120,14 +120,16 @@ def test_is_demo():
     assert is_demo("run-1", {"model": {"name": "vrai-modele"}}) is False
 
 
-def test_demo_genere_trois_runs_aux_bons_etats(tmp_path):
+def test_demo_genere_quatre_runs_aux_bons_etats(tmp_path):
     crees = generate_demo_runs(tmp_path)
-    assert set(crees) == {"demo-bon-modele", "demo-fuite-duration", "demo-qa-en-erreur"}
+    assert set(crees) == {"demo-bon-modele", "demo-fuite-duration",
+                          "demo-qa-en-erreur", "demo-en-attente"}
     runs = list_runs(tmp_path)
     assert {r["run_id"]: r["state"] for r in runs} == {
         "demo-bon-modele": "EN_ATTENTE",
         "demo-fuite-duration": "GATE_FAIL",
         "demo-qa-en-erreur": "QA_EN_ERREUR",
+        "demo-en-attente": "EN_ATTENTE",
     }
     assert all(r["demo"] for r in runs)
 

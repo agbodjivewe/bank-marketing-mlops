@@ -144,7 +144,20 @@ Pour les décisions à risque, on garde un humain dans la boucle avant la mise e
 L'approbation n'a de valeur que si elle porte sur l'artefact exact qui sera déployé. Nous la lions
 donc à l'empreinte SHA-256 du modèle.
 
-> 🟡 **À compléter par le membre 3** : références sur la validation humaine et les *quality gates*.
+Cette exigence est aussi réglementaire : l'article 14 du règlement européen sur l'IA [14] demande, pour
+les systèmes à haut risque, un contrôle humain effectif. Elle a pourtant des limites. Green [12]
+soutient que les politiques qui imposent une supervision humaine supposent que la personne repère les
+erreurs, ce qui est rarement le cas en pratique. Parasuraman et Manzey [13] décrivent le biais
+d'automatisation : un opérateur tend à suivre la recommandation d'un système automatique sans la
+vérifier. Pour réduire ce risque, notre interface ne laisse pas l'approbateur juger sans repère : elle
+affiche le résultat de chaque règle du Gate et refuse l'approbation d'un modèle que le Gate a refusé.
+
+Côté ingénierie, Humble et Farley [15] décrivent le *deployment pipeline* : une suite d'étapes
+automatiques avec des points de contrôle qui bloquent le passage vers la production. Un *quality gate*
+est un de ces points de contrôle : un ensemble de règles mesurables, évaluées automatiquement, dont
+l'échec arrête la suite. Le *ML Test Score* [4] propose de même des tests à passer avant la mise en
+production. Notre Gate applique cette idée au ML, avec des règles sur les performances, la fuite de
+données, la régression et l'équité.
 
 ---
 
@@ -252,9 +265,36 @@ Une approbation n'est valable que pour un couple (identifiant du run, empreinte 
 Avant tout déploiement, l'Agent Release doit recalculer l'empreinte du modèle qu'il s'apprête à
 déployer et vérifier l'approbation.
 
-> 🟡 **À compléter par le membre 3** : le contenu du rapport QA, la logique du Gate (règles
-> déclaratives, empreinte de la configuration), le refus d'écraser une décision, et l'interface React
-> + API FastAPI (captures d'écran).
+**Règles déclaratives.** Les seuils ne sont pas écrits dans le code mais dans
+`config/quality_gate.yaml`. Changer un seuil ne demande donc pas de modifier le programme, et le
+fichier est versionné : chaque changement est tracé. Le Gate évalue toutes les règles, sans s'arrêter à
+la première en échec, et ne rend PASS que si toutes sont respectées. Les seuils actuels sont
+provisoires.
+
+**Approbation humaine.** La décision est enregistrée dans `approval.json` : verdict, nom de
+l'approbateur, commentaire, identifiant du run et empreinte SHA-256 du modèle. Quatre règles sont
+appliquées côté serveur, en Python :
+1. un modèle refusé par le Gate ne peut pas être approuvé (réponse HTTP 400) ;
+2. une décision est définitive pour un run : toute seconde décision est refusée (HTTP 409) ;
+3. le résultat du Gate et l'empreinte du modèle sont relus par le serveur dans les fichiers du run :
+   le navigateur n'envoie que le verdict, le nom et le commentaire ;
+4. l'Agent Release recalcule l'empreinte du modèle à déployer et refuse si elle diffère de celle
+   approuvée.
+
+**Interface.** Une API FastAPI expose trois routes : `GET /api/runs` (liste), `GET /api/runs/{id}`
+(détail) et `POST /api/runs/{id}/approval` (décision). Le frontend React (Vite, TypeScript) affiche la
+liste des runs, le détail d'un run (métriques, résultat de chaque règle, fuite de données, régression,
+équité, empreinte complète du modèle) et le formulaire Approuver / Rejeter. Le bouton Approuver est
+désactivé quand le Gate a refusé le modèle ; le rejet exige un nom et un commentaire. Les règles
+restent côté serveur : le navigateur n'en contient aucune. L'ensemble est testé par 8 tests de l'API
+(Pytest) et 8 tests du frontend (Vitest).
+
+ ![Fig. 4 — Liste des runs](figures/fig4_interface_liste.png)
+ *Fig. 4 — Liste des runs dans l'interface de supervision.*
+ ![Fig. 5 — Détail d'un run](figures/fig5_interface_detail.png)
+ *Fig. 5 — Détail d'un run : règles du Gate, empreinte du modèle et formulaire d'approbation.*
+![Fig. 6 — Décision enregistrée](figures/fig6_interface_decision.png)
+*Fig. 6 — Bas de la page de détail : décision d'approbation enregistrée pour le run de démonstration (données simulées).*
 
 ### 3.5 Équité : corrections testées
 
@@ -430,8 +470,18 @@ Le modèle réel n'étant jamais approuvable, le chemin « approbation → Relea
 tests automatiques (approbation valide, rejet, absence d'approbation, modèle remplacé après
 approbation) et par les runs de démonstration de l'interface, signalés « données simulées ».
 
-> 🟡 **À compléter par le membre 3** : captures de l'interface React (run réel en GATE_FAIL, run
-> simulé approuvé).
+**Approbation depuis l'interface (run de démonstration, données simulées).** Sur le run
+`demo-en-attente`, dont le Gate rend PASS, nous avons rempli le formulaire (approbateur, commentaire)
+et cliqué sur Approuver. Le serveur a écrit `approval.json` avec le verdict `APPROVED` et l'empreinte
+SHA-256 propre au modèle de ce run. Sur un run refusé par le Gate, le bouton Approuver est grisé. Ces
+runs sont simulés : ils ne présentent aucun résultat réel sur Bank Marketing.
+
+**Vérifications des règles d'approbation** (tests de l'API, relus et rejoués par un autre membre) :
+seconde décision sur un même run refusée (409), approbation d'un run en FAIL refusée (400),
+identifiant de run invalide refusé (400).
+
+> 🟡 **À compléter par le membre 3** : capture de l'interface sur le run réel
+> `20261213T140010Z-42638f` (GATE_FAIL, bouton Approuver grisé).
 
 ### 4.6 Déploiement
 
@@ -501,7 +551,19 @@ révélé un défaut commun aux deux approches : lorsque MinIO est en panne, le 
 - **Sécurité.** Pas d'authentification de l'approbateur dans l'interface ; les agents partagent
   encore le même compte MinIO.
 
-> 🟡 **À compléter par les membres 2 et 3** : limites du déploiement et de l'interface.
+- **Interface de supervision.** Le nom de l'approbateur est saisi à la main, sans authentification :
+  quiconque atteint l'API peut approuver. En production, il faudrait authentifier l'approbateur et
+  journaliser chaque décision. Une décision est définitive pour un run : pour la changer, il faut
+  produire un nouveau run. L'API lit les runs dans un dossier local (`QA_REPORTS_DIR`), pas encore dans
+  MinIO ; le CORS n'autorise que `http://localhost:5173`, car l'interface n'est utilisée qu'en
+  développement (ni HTTPS, ni conteneur).
+- **Tests de l'interface.** Les tests Vitest simulent le serveur ; les règles d'approbation sont
+  testées côté API. Les captures et vérifications de l'interface faites sur des runs de démonstration
+  portent sur des données simulées.
+- **Quality Gate.** Les seuils sont provisoires. L'équité est jugée sur l'écart de taux de sélection,
+  sans tenir compte des groupes signalés « trop petits ».
+
+> 🟡 **À compléter par le membre 2** : limites du déploiement.
 
 ---
 
@@ -559,3 +621,10 @@ python -m src.reporting.figures --data-dir artifacts/data/<sha256>   # figures d
 10. S. Bird et al. *Fairlearn: A toolkit for assessing and improving fairness in AI.* Microsoft,
     rapport technique MSR-TR-2020-32, 2020.
 11. F. Pedregosa et al. *Scikit-learn: Machine Learning in Python.* JMLR, 12, 2825-2830, 2011.
+12. B. Green. *The flaws of policies requiring human oversight of government algorithms.* Computer
+    Law & Security Review, 45, 2022.
+13. R. Parasuraman, D. Manzey. *Complacency and Bias in Human Use of Automation: An Attentional
+    Integration.* Human Factors, 52(3), 381-410, 2010.
+14. Union européenne. Règlement (UE) 2024/1689 sur l'intelligence artificielle, article 14 « Contrôle
+    humain », 2024.
+15. J. Humble, D. Farley. *Continuous Delivery.* Addison-Wesley, 2010.
