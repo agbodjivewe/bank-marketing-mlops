@@ -289,12 +289,19 @@ désactivé quand le Gate a refusé le modèle ; le rejet exige un nom et un com
 restent côté serveur : le navigateur n'en contient aucune. L'ensemble est testé par 8 tests de l'API
 (Pytest) et 8 tests du frontend (Vitest).
 
- ![Fig. 4 — Liste des runs](figures/fig4_interface_liste.png)
- *Fig. 4 — Liste des runs dans l'interface de supervision.*
- ![Fig. 5 — Détail d'un run](figures/fig5_interface_detail.png)
- *Fig. 5 — Détail d'un run : règles du Gate, empreinte du modèle et formulaire d'approbation.*
+![Fig. 4 — Liste des runs](figures/fig4_interface_liste.png)
+
+*Fig. 4 — Liste des runs dans l'interface de supervision (runs de démonstration, données simulées).*
+
+![Fig. 5 — Détail d'un run](figures/fig5_interface_detail.png)
+
+*Fig. 5 — Détail d'un run : métriques et résultat de chaque règle du Quality Gate (run de démonstration
+`demo-en-attente`, données simulées ; ces métriques ne sont pas celles de notre modèle).*
+
 ![Fig. 6 — Décision enregistrée](figures/fig6_interface_decision.png)
-*Fig. 6 — Bas de la page de détail : décision d'approbation enregistrée pour le run de démonstration (données simulées).*
+
+*Fig. 6 — Bas de la page de détail : équité et décision d'approbation liée au SHA-256 du modèle (run de
+démonstration, données simulées).*
 
 ### 3.5 Équité : corrections testées
 
