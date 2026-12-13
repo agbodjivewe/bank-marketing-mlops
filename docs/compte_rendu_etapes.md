@@ -48,7 +48,7 @@
 | 1 | Contrat d'intégration validé à trois | M1+M2+M3 | Phase 0 | ☐ Proposé | ____/____/____ |
 | 2 | Agent Data (doublons, SHA-256, nettoyage, split, métadonnées) | M1 | Phase 1 | 🔄 Préparation terminée ; reste `run_data_agent` et l'envoi vers MinIO | ____/____/____ |
 | 2 | MinIO + buckets `datasets`, `reports`, `models` vérifiés | M2 | Phase 0 | ☐ | ____/____/____ |
-|| 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ✅ Réalisé et fusionné (PR #4) | 11/12/2026 |
+| 2 | Quality Gate sur rapport fictif (mock) | M3 | Phase 1 | ✅ Réalisé et fusionné (PR #4) | 11/12/2026 |
 | 3 | Agent Training + MLflow | M1 | Agent Data | 🔄 En cours | ____/____/____ |
 | 3 | Agent QA (régression, métriques, fairness) | M3 | Agent Training | 🔄 Réalisé et fusionné (PR #4) ; reste l'adaptation au seuil par tranche d'âge (D13) | ____/____/____ |
 | 4 | Orchestration LangGraph (état partagé) | M2 | Phases 2–3 | ☐ | ____/____/____ |
