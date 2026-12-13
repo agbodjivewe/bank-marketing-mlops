@@ -261,6 +261,18 @@ Modifications apportées au contrat après discussion :
 | Figures (13/12/2026) | `src/reporting/figures.py` recalcule tout à partir des données : Fig. 1 comparaison des modèles (validation croisée), Fig. 2 sélection par tranche d'âge avant/après, Fig. 3 courbe précision-rappel (test). Valeurs recalculées identiques au compte rendu (ex. PR-AUC HistGB 0,4447 ; sélection 60+ 77,4 % → 34,4 % ; points rappel/précision 0,639/0,358 et 0,508/0,459). Palette validée par script (daltonisme : PASS) ; images relues pour les chevauchements |
 | Statut | 🔄 Brouillon ; à compléter par les membres 2 et 3, puis relecture commune |
 
+#### Étape A-10 — Intégration des agents dans le graphe LangGraph
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Branche | `feature/integration` (à fusionner seulement avec l'accord du membre 2 : nouvelle répartition proposée pour finir le projet le jour même) |
+| Fichiers | `src/orchestration/state.py` (état du contrat n°2), `graph.py` (phase 1 `build_pipeline_graph`, phase 2 `build_release_graph` ; `build_graph` conservé), `nodes.py` (QA + Gate, notification d'échec, contrôle d'approbation, release), `run.py` (ligne de commande) ; `src/orchestration/test_graph.py` remplacé par `tests/test_orchestration.py` (7 tests, qui reprennent ses 5 scénarios) |
+| Phase 2 | Relit `pipeline_state.json`, `gate_decision.json` et `approval.json`, **recalcule** le SHA-256 du modèle, appelle `verify_approval`, envoie `approval.json` dans MinIO. Release : appelle `src/agents/release_agent.run_release_agent` dès que le membre 2 le livre ; sinon « autorisé » seulement |
+| Tests | 7 nouveaux · suite complète : 135 passed |
+| Essai réel (vrai dataset, vrai MinIO) | `python -m src.orchestration.run pipeline` → run `20261213T140010Z-42638f` : Data 0,61 s, Training 11,04 s, QA + Gate 0,42 s, **Gate FAIL** (équité, attendu sans les seuils par âge), modèle `bfc0508e…` |
+| Statut | 🔄 Code prêt et testé ; en attente de l'accord du membre 2, puis de D13 pour obtenir un PASS |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________

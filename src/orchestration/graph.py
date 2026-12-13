@@ -1,140 +1,62 @@
+"""Graphes LangGraph du pipeline (contrat n°2 : docs/contracts/pipeline_state.md).
 
-from langgraph.graph import StateGraph, START, END
+L'approbation humaine peut prendre des heures : le pipeline est donc coupé en deux phases.
 
+Phase 1 : START → data → training → qa ─PASS→ await_approval → FIN
+                                         ├FAIL→ gate_failed → FIN
+           (tout agent en échec)  ───────┴─────→ notify_failure → FIN
+
+Entre les deux : l'humain approuve ou rejette dans l'interface React
+(écrit reports/<pipeline_run_id>/approval.json).
+
+Phase 2 : START → check_approval ─approuvé→ release → FIN
+                                 └sinon──→ FIN (rejeté, en attente ou invalide)
+"""
+
+from __future__ import annotations
+
+from langgraph.graph import END, START, StateGraph
+
+from src.agents.data_agent import run_data_agent
+from src.agents.training_agent import run_training_agent
+from src.orchestration import nodes
 from src.orchestration.state import PipelineState
 
 
-def quality_gate_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Controle du Quality Gate"]}
+def build_pipeline_graph():
+    """Phase 1 : de la donnée brute à la décision du Quality Gate."""
+    graph = StateGraph(PipelineState)
+    graph.add_node("data", nodes.timed("Agent Data", run_data_agent))
+    graph.add_node("training", nodes.timed("Agent Training", run_training_agent))
+    graph.add_node("qa", nodes.timed("Agent QA + Quality Gate", nodes.run_qa_node))
+    graph.add_node("notify_failure", nodes.notify_failure)
+    graph.add_node("gate_failed", nodes.gate_failed)
+    graph.add_node("await_approval", nodes.await_approval)
+
+    graph.add_edge(START, "data")
+    graph.add_conditional_edges("data", nodes.route_after_agent,
+                                {"ok": "training", "failed": "notify_failure"})
+    graph.add_conditional_edges("training", nodes.route_after_agent,
+                                {"ok": "qa", "failed": "notify_failure"})
+    graph.add_conditional_edges("qa", nodes.route_after_qa,
+                                {"pass": "await_approval", "fail": "gate_failed",
+                                 "failed": "notify_failure"})
+    for end_node in ("notify_failure", "gate_failed", "await_approval"):
+        graph.add_edge(end_node, END)
+    return graph.compile()
 
 
-def route_quality_gate(state: PipelineState) -> str:
-    status = state.get("quality_gate", "PENDING")
-
-    if status == "PASS":
-        return "pass"
-    if status == "FAIL":
-        return "fail"
-    return "pending"
-
-
-def human_approval_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Verification de l'approbation humaine"]}
+def build_release_graph():
+    """Phase 2 : contrôle de l'approbation, puis release."""
+    graph = StateGraph(PipelineState)
+    graph.add_node("check_approval", nodes.check_approval)
+    graph.add_node("release", nodes.release)
+    graph.add_edge(START, "check_approval")
+    graph.add_conditional_edges("check_approval", nodes.route_after_approval,
+                                {"approved": "release", "stop": END, "failed": END})
+    graph.add_edge("release", END)
+    return graph.compile()
 
 
-def route_human_approval(state: PipelineState) -> str:
-    approval = state.get("human_approval", "PENDING")
-    model_hash = state.get("model_hash")
-    approval_hash = state.get("approval_model_hash")
-
-    if approval == "REJECTED":
-        return "rejected"
-
-    if approval == "PENDING":
-        return "pending"
-
-    if approval == "APPROVED":
-        if model_hash and approval_hash == model_hash:
-            return "approved"
-        return "invalid"
-
-    return "invalid"
-
-
-def gate_fail_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Quality Gate : FAIL - Pipeline arrete"]}
-
-
-def gate_pending_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Quality Gate : PENDING - Deploiement interdit"]}
-
-
-def approval_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Modele approuve - Hash verifie"]}
-
-
-def rejection_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Modele rejete - Deploiement interdit"]}
-
-
-def approval_pending_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {"trace": trace + ["Approbation en attente - Deploiement interdit"]}
-
-
-def invalid_approval_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {
-        "trace": trace + [
-            "Approbation invalide ou hash different - Deploiement interdit"
-        ]
-    }
-
-
-def release_authorization_node(state: PipelineState) -> dict:
-    trace = state.get("trace", [])
-    return {
-        "trace": trace + [
-            "Agent Release : autorisation validee",
-            "Deploiement Kubernetes reel non execute"
-        ]
-    }
-
-
-def build_graph():
-    workflow = StateGraph(PipelineState)
-
-    workflow.add_node("quality_gate", quality_gate_node)
-    workflow.add_node("gate_fail", gate_fail_node)
-    workflow.add_node("gate_pending", gate_pending_node)
-
-    workflow.add_node("human_approval", human_approval_node)
-    workflow.add_node("approved", approval_node)
-    workflow.add_node("rejected", rejection_node)
-    workflow.add_node("approval_pending", approval_pending_node)
-    workflow.add_node("invalid_approval", invalid_approval_node)
-
-    workflow.add_node("release_authorization", release_authorization_node)
-
-    workflow.add_edge(START, "quality_gate")
-
-    workflow.add_conditional_edges(
-        "quality_gate",
-        route_quality_gate,
-        {
-            "pass": "human_approval",
-            "fail": "gate_fail",
-            "pending": "gate_pending",
-        },
-    )
-
-    workflow.add_conditional_edges(
-        "human_approval",
-        route_human_approval,
-        {
-            "approved": "approved",
-            "rejected": "rejected",
-            "pending": "approval_pending",
-            "invalid": "invalid_approval",
-        },
-    )
-
-    workflow.add_edge("approved", "release_authorization")
-
-    for node in [
-        "gate_fail",
-        "gate_pending",
-        "rejected",
-        "approval_pending",
-        "invalid_approval",
-        "release_authorization",
-    ]:
-        workflow.add_edge(node, END)
-
-    return workflow.compile()
+# Nom conservé pour compatibilité avec le premier graphe du membre 2.
+build_graph = build_pipeline_graph
