@@ -258,6 +258,7 @@ Modifications apportées au contrat après discussion :
 | Fichier créé | `docs/rapport/rapport.md` |
 | Contenu | Résumé, introduction, état de l'art (11 références à vérifier), architecture, méthodologie et résultats Données / Modèles / Équité, comparaison classique vs agentique, limites, conclusion, reproduction |
 | Règle | Tous les chiffres viennent de ce compte rendu ; parties des membres 2 et 3 marquées « 🟡 À compléter » |
+| Figures (13/12/2026) | `src/reporting/figures.py` recalcule tout à partir des données : Fig. 1 comparaison des modèles (validation croisée), Fig. 2 sélection par tranche d'âge avant/après, Fig. 3 courbe précision-rappel (test). Valeurs recalculées identiques au compte rendu (ex. PR-AUC HistGB 0,4447 ; sélection 60+ 77,4 % → 34,4 % ; points rappel/précision 0,639/0,358 et 0,508/0,459). Palette validée par script (daltonisme : PASS) ; images relues pour les chevauchements |
 | Statut | 🔄 Brouillon ; à compléter par les membres 2 et 3, puis relecture commune |
 
 ### Membre 2 — PC B

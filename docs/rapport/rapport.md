@@ -329,6 +329,11 @@ Avec trois découpages différents, l'écart reste inférieur à 0,003 (0,4418 /
 0,4425 ; 0,4398 / 0,4402) : le choix entre les deux est donc peu significatif. Le HistGradientBoosting
 est retenu par la règle de sélection.
 
+![Fig. 1 — Comparaison des modèles](figures/fig1_comparaison_modeles.png)
+
+*Fig. 1 — PR-AUC et F1 moyens en validation croisée. La ligne pointillée est la PR-AUC d'un
+classement au hasard (0,117), égale à la part de « yes ».*
+
 ### 4.3 Évaluation finale sur le jeu de test
 
 | Modèle | F1 | Précision | Rappel | PR-AUC | ROC-AUC | Balanced accuracy |
@@ -340,6 +345,13 @@ sur la sélection. L'entraînement est reproductible : deux exécutions sur le m
 empreinte de modèle et les mêmes scores. Sur une machine dotée d'un autre nombre de cœurs, l'empreinte
 du fichier peut changer, car il enregistre le nombre de threads, mais les prédictions sont identiques.
 C'est pourquoi on déploie le modèle approuvé, plutôt que de le réentraîner ailleurs.
+
+![Fig. 3 — Courbe précision-rappel](figures/fig3_courbe_pr.png)
+
+*Fig. 3 — Courbe précision-rappel du HistGradientBoosting sur le jeu de test. Chaque seuil de
+décision correspond à un point de la courbe ; les seuils par tranche d'âge (section 4.4) donnent un
+point sous la courbe, car ils ne forment pas un seuil unique : on y gagne en précision et on y perd
+en rappel.*
 
 ### 4.4 Équité
 
@@ -381,6 +393,13 @@ entre tranches d'âge.
 | Écart de sélection, âge | 0,635 | **0,239** | ≤ 0,30 ✅ |
 | Écart de sélection, situation familiale | 0,169 | 0,094 | ≤ 0,30 ✅ |
 | Écart de rappel, âge (égalité des chances) | 0,391 | 0,157 | non contrôlé |
+
+![Fig. 2 — Sélection par tranche d'âge](figures/fig2_equite_age.png)
+
+*Fig. 2 — Part des clients que le modèle conseille d'appeler, par tranche d'âge, avant et après les
+seuils par âge, comparée au taux réel de souscription. Avant correction, le modèle sélectionne 77 %
+des 60 ans et plus, alors que 33 % souscrivent ; après correction, la sélection suit de près le taux
+réel.*
 
 ### 4.5 Décision du Quality Gate et approbation
 
@@ -490,6 +509,7 @@ python -m src.data.data_preparation                       # Agent Data (jeu brut
 python -m src.models.train --data-dir artifacts/data/<sha256>
 docker compose up -d ; python -m src.storage.init_buckets  # MinIO
 python -m src.comparison.benchmark --repeats 5             # comparaison classique / agentique
+python -m src.reporting.figures --data-dir artifacts/data/<sha256>   # figures du rapport
 ```
 
 ---
