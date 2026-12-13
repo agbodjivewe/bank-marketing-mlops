@@ -224,6 +224,20 @@ Modifications apportées au contrat après discussion :
 | Prototype | Vrais agents Data + Training dans un `StateGraph` avec vrai MinIO : 15,7 s, `model_sha256` `90a32749…` dans l'état final ; fichier absent → arrêt à `data` avec `status=failed` |
 | Statut | 🔄 Proposition envoyée au membre 2, en attente de sa réponse |
 
+#### Étape A-7 — Intégration continue (GitHub Actions)
+
+| Champ | Contenu |
+|---|---|
+| Date | 13/12/2026 |
+| Fichier créé | `.github/workflows/ci.yml` |
+| Déclencheurs | Chaque PR vers `main`, chaque push sur `main`, lancement manuel |
+| Job « Tests Python » | Ubuntu, Python 3.11, `pip install -r requirements.txt`, `pip check`, `pytest` ; cache pip |
+| Job « Frontend React » | Node 24, `npm ci`, lint, Vitest, build ; ignoré proprement si `frontend/` est absent de la branche |
+| Sécurité | `permissions: contents: read` (le workflow ne peut rien écrire dans le dépôt) ; aucun secret ni serveur MinIO nécessaire |
+| Vérification locale | Simulation dans des conteneurs Docker Linux vierges, sur le code de la PR #8 (commit `b830945`, qui contient `main`) : Python 3.11.18, `pip check` OK, **133 passed** ; Node 24.24.0 : lint 0 erreur, **8 tests Vitest passed**, build OK (3 exécutions). Lors de la 1ʳᵉ exécution, un message `errors: [Getter/Setter]` est apparu après le build, sans se reproduire ensuite (codes de sortie 0) : à surveiller au premier passage sur GitHub |
+| Premier passage sur GitHub (PR #9, commit `dff0320`) | ✅ « All checks have passed » : Tests Python réussi en 1 min ; Frontend React réussi en 5 s, car `frontend/` n'est pas encore sur `main` (étapes sautées comme prévu). Le job frontend sera réellement exercé quand la PR #8 contiendra le workflow |
+| Statut | ✅ CI active sur la PR #9 ; reste la fusion et le premier vrai passage du job frontend |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -360,6 +374,10 @@ Tailles des groupes dans le test : <30 : 1 003 · 30-44 : 4 823 · 45-59 : 2 880
 | #3 | `feature/minio-setup` → `main` | `docker-compose.yml` (MinIO), `.env.example`, `src/storage/init_buckets.py`, règles `.gitignore` | | ☐ | 07/12/2026 |
 | #4 | `feature/qa-dashboard` → `main` | Agent QA, Quality Gate (YAML), équité, approbation liée au SHA-256 ; Streamlit retiré ; versions alignées sur `requirements.txt` (fairlearn 0.14.0, pyyaml 6.0.4) | Membre 1 : modifications demandées, puis approuvée (99 tests passent avec `main`) | ☐ (pas encore de CI) | 11/12/2026 (squash, commit `d3adcff`) |
 | #5 | `feature/minio-client` → `main` | Client MinIO : `upload_file`, `download_file`, `object_exists` (`src/storage/minio_client.py`) | | ☐ | ____/____/____ |
+| #6 | `feature/orchestration` → `main` | Graphe LangGraph : Gate → Approbation → autorisation de Release (squelette, sans agents réels) ; `langgraph==1.3.2` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `72c90ed`) |
+| #7 | `feature/data-validation` → `main` | Agents Data et Training (nœuds LangGraph, testés avec MinIO), analyse d'équité A-4.4, contrat n°2 `pipeline_state.md` | | ☐ (pas encore de CI) | 12/12/2026 (merge commit `51aed0b`) |
+| #8 | `feature/react-frontend` → `main` | Interface React + API FastAPI (approbation humaine), 8 tests API + 8 tests Vitest | Membre 1 : approuvée (133 tests Python, build, lint, essai réel de l'API) | ☐ | ____/____/____ |
+| #9 | `feature/ci` → `main` | GitHub Actions : tests Python + frontend React, `permissions: contents: read` | | ✅ 2/2 | ____/____/____ |
 
 ---
 
