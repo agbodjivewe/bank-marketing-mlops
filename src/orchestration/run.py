@@ -5,6 +5,9 @@ Phase 1 (données → modèle → Quality Gate) :
 
 Phase 2 (après l'approbation dans l'interface React) :
     python -m src.orchestration.run release --run-id <pipeline_run_id>
+
+Retour arrière manuel vers le modèle précédemment déployé (Agent Release) :
+    python -m src.orchestration.run rollback
 """
 
 from __future__ import annotations
@@ -39,6 +42,10 @@ def main() -> int:
     p2 = sub.add_parser("release", help="Phase 2 : approbation → release")
     p2.add_argument("--run-id", required=True)
     p2.add_argument("--artifacts-dir", default="artifacts")
+    p2.add_argument("--require-release", action="store_true",
+                    help="Code de sortie 3 si rien n'est déployé ni autorisé (utilisé par la CI)")
+    p3 = sub.add_parser("rollback", help="Rétablit le modèle précédemment déployé")
+    p3.add_argument("--artifacts-dir", default="artifacts")
     args = parser.parse_args()
 
     if args.phase == "pipeline":
@@ -46,12 +53,22 @@ def main() -> int:
             "pipeline_run_id": new_run_id(), "raw_data_path": args.raw,
             "artifacts_dir": args.artifacts_dir, "status": "running",
         })
+    elif args.phase == "rollback":
+        from src.agents.release_agent import run_rollback
+
+        state = run_rollback({"artifacts_dir": args.artifacts_dir})
     else:
         state = build_release_graph().invoke({
             "pipeline_run_id": args.run_id, "artifacts_dir": args.artifacts_dir,
         })
     _print(state)
-    return 1 if state.get("status") == "failed" else 0
+    if state.get("status") == "failed":
+        return 1
+    if getattr(args, "require_release", False) and state.get("status") not in {
+            "released", "release_authorized"}:
+        print(f"Déploiement refusé : statut « {state.get('status')} ».")
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

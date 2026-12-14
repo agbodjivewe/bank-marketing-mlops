@@ -1,4 +1,4 @@
-"""Agent QA : assemble métriques, fuite, régression et équité en un rapport.
+"""Agent QA : assemble métriques, fuite, régression, équité et robustesse en un rapport.
 
 Contrat : le dictionnaire renvoyé correspond à qa_report.json
 de docs/contracts/qa_report.md (version 1.0).
@@ -16,6 +16,7 @@ from src.qa.fairness import compute_fairness
 from src.qa.leakage import check_leakage
 from src.qa.metrics import compute_metrics
 from src.qa.regression import compute_regression
+from src.qa.robustness import compute_robustness
 
 SCHEMA_VERSION = "1.0"
 
@@ -79,6 +80,7 @@ def run_qa(model, X_test, y_test, sensitive_features: dict, *,
         "leakage_check": None,
         "regression": None,
         "fairness": None,
+        "robustness": None,
     }
 
     try:
@@ -93,6 +95,9 @@ def run_qa(model, X_test, y_test, sensitive_features: dict, *,
         regression = compute_regression(metrics, baseline, baseline_run_id, max_drop)
         fairness = compute_fairness(y_test, proba, sensitive_features,
                                     threshold, min_group_size)
+        robustness = (compute_robustness(lambda X: _positive_proba(model, X), X_test,
+                                         y_test, metrics, threshold)
+                      if hasattr(X_test, "columns") else None)
     except Exception as exc:  # toute erreur devient un rapport "error" (voir contrat)
         rapport["status"] = "error"
         rapport["error"] = f"{type(exc).__name__}: {exc}"
@@ -102,6 +107,7 @@ def run_qa(model, X_test, y_test, sensitive_features: dict, *,
     rapport["leakage_check"] = leakage
     rapport["regression"] = regression
     rapport["fairness"] = fairness
+    rapport["robustness"] = robustness
     return rapport
 
 

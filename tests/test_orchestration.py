@@ -297,6 +297,12 @@ def test_release_deploys_when_a_target_is_configured(
     assert state["release_status"] == "RELEASED"
     assert state["image_tag"].startswith("bank-mlops-serving:")
     assert deployed == [state["model_sha256"]]
+    # Le modèle déployé devient la référence de l'Agent QA (registre models/production.json)
+    production = json.loads((artifacts / "models" / "production.json").read_text(encoding="utf-8"))
+    assert production["model_sha256"] == state["model_sha256"]
+    assert production["pipeline_run_id"] == RUN_ID
+    assert production["approver"] == "Membre 1"
+    assert ("models", "production.json") in uploads
 
 
 def test_deployment_failure_stops_and_notifies(
@@ -320,6 +326,7 @@ def test_deployment_failure_stops_and_notifies(
     assert state["release_status"] == "FAILED"
     failure = json.loads((artifacts / "reports" / RUN_ID / "failure.json").read_text(encoding="utf-8"))
     assert failure["failed_step"] == "release"
+    assert not (artifacts / "models" / "production.json").exists()  # registre inchangé
 
 
 def test_rejected_model_is_never_deployed(
@@ -335,3 +342,102 @@ def test_rejected_model_is_never_deployed(
                         lambda path, sha: pytest.fail("déploiement d'un modèle rejeté"))
 
     assert run_phase2(artifacts)["status"] == "rejected"
+
+
+# ---------- Comparaison au modèle en production et rollback ----------
+
+def _production(artifacts: Path, sha: str, previous=None) -> None:
+    from src.models.registry import production_path
+
+    path = production_path(artifacts)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"pipeline_run_id": "ancien-run", "model_run_id": "m",
+                                "model_sha256": sha, "previous": previous}), encoding="utf-8")
+
+
+def test_qa_compares_the_new_model_to_the_production_model(tmp_path: Path, uploads: list) -> None:
+    """2e run : l'Agent QA évalue le modèle en production sur le même test.csv."""
+    raw = tmp_path / "bank-full.csv"
+    make_bank_df(n=100, n_yes=30).to_csv(raw, sep=";", index=False)
+    first = run_phase1(tmp_path, raw)
+    artifacts = tmp_path / "artifacts"
+    from src.models.registry import production_path
+
+    production_path(artifacts).write_text(json.dumps({
+        "pipeline_run_id": RUN_ID, "model_run_id": first["model_run_id"],
+        "model_sha256": first["model_sha256"], "previous": None}), encoding="utf-8")
+
+    second = build_pipeline_graph().invoke({
+        "pipeline_run_id": "20261213T120100Z-orch02", "raw_data_path": str(raw),
+        "artifacts_dir": str(artifacts), "status": "running"})
+
+    report = json.loads((artifacts / "reports" / "20261213T120100Z-orch02" / "qa_report.json")
+                        .read_text(encoding="utf-8"))
+    regression = report["regression"]
+    assert regression["baseline_available"] is True
+    assert regression["baseline_run_id"] == RUN_ID
+    assert regression["baseline_model_sha256"] == first["model_sha256"]
+    assert set(regression["deltas"]) == {"f1", "precision", "recall", "pr_auc"}
+    assert any("modèle en production" in line for line in second["trace"])
+
+
+def test_tampered_production_model_stops_the_qa(tmp_path: Path, uploads: list) -> None:
+    raw = tmp_path / "bank-full.csv"
+    make_bank_df(n=100, n_yes=30).to_csv(raw, sep=";", index=False)
+    first = run_phase1(tmp_path, raw)
+    artifacts = tmp_path / "artifacts"
+    (artifacts / "models" / "production.json").write_text(json.dumps({
+        "pipeline_run_id": RUN_ID, "model_run_id": first["model_run_id"],
+        "model_sha256": "0" * 64, "previous": None}), encoding="utf-8")
+
+    state = build_pipeline_graph().invoke({
+        "pipeline_run_id": "20261213T120200Z-orch03", "raw_data_path": str(raw),
+        "artifacts_dir": str(artifacts), "status": "running"})
+
+    assert state["status"] == "failed"
+    assert state["current_step"] == "qa"
+    assert "SHA-256" in state["errors"][0]
+
+
+def test_rollback_restores_the_previous_model(tmp_path: Path, uploads: list,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.agents.release_agent import run_rollback
+    from src.release import deploy
+
+    artifacts = tmp_path / "artifacts"
+    _production(artifacts, "b" * 64, previous={"pipeline_run_id": "run-a", "model_run_id": "ma",
+                                               "model_sha256": "a" * 64})
+    undone = []
+    monkeypatch.setenv("RELEASE_TARGET", "minikube")
+    monkeypatch.setattr(deploy, "rollback", lambda: undone.append(True))
+
+    state = run_rollback({"artifacts_dir": str(artifacts)})
+
+    assert state["status"] == "rolled_back"
+    assert undone == [True]
+    production = json.loads((artifacts / "models" / "production.json").read_text(encoding="utf-8"))
+    assert production["model_sha256"] == "a" * 64
+    assert production["restored_from"] == "b" * 64
+
+
+def test_rollback_without_previous_model_is_refused(tmp_path: Path, uploads: list,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.agents.release_agent import run_rollback
+    from src.release import deploy
+
+    artifacts = tmp_path / "artifacts"
+    _production(artifacts, "b" * 64)
+    monkeypatch.setenv("RELEASE_TARGET", "minikube")
+    monkeypatch.setattr(deploy, "rollback", lambda: pytest.fail("rollback sans modèle précédent"))
+
+    state = run_rollback({"artifacts_dir": str(artifacts)})
+
+    assert state["status"] == "failed"
+    assert "rien à rétablir" in state["errors"][0]
+
+
+def test_rollback_needs_a_release_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.agents.release_agent import run_rollback
+
+    monkeypatch.delenv("RELEASE_TARGET", raising=False)
+    assert run_rollback({"artifacts_dir": str(tmp_path)})["status"] == "failed"

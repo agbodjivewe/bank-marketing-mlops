@@ -47,3 +47,15 @@ def test_modified_data_is_rejected(data_dir: Path, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="SHA-256"):
         train_model(data_dir, output_dir=tmp_path / "models")
     assert not (tmp_path / "models").exists()
+
+def test_model_card_records_code_and_author(data_dir: Path, tmp_path: Path,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """Registre : dataset, code (commit Git), métriques et auteur (cahier des charges §2.3)."""
+    monkeypatch.setenv("PIPELINE_AUTHOR", "Équipe test")
+    result = train_model(data_dir, output_dir=tmp_path / "models")
+
+    assert result["author"] == "Équipe test"
+    assert result["git_commit"] != ""
+    assert isinstance(result["code_modified"], bool)
+    assert result["trained_at"].endswith("Z")
+    assert result["dataset_sha256"] and result["test_metrics"]

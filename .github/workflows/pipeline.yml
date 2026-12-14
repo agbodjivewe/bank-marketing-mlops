@@ -1,0 +1,119 @@
+# Pipeline MLOps déclenché par la CI/CD (cahier des charges §2.2 et livrables).
+#
+# À chaque fusion dans main qui touche le code, la configuration ou les dépendances,
+# et à la demande (onglet Actions → « Pipeline MLOps » → Run workflow), GitHub :
+#   1. démarre un MinIO jetable (identifiants générés pour ce job, jamais stockés) ;
+#   2. télécharge le jeu de données officiel UCI et vérifie son SHA-256 ;
+#   3. le DÉPOSE dans MinIO (datasets/incoming/) — étape 1 de la chaîne ;
+#   4. lance la phase 1 : Agent Data → Agent Training → Agent QA → Quality Gate.
+# Un agent en échec fait échouer le job : GitHub notifie (e-mail, croix rouge) et
+# failure.json est joint aux artefacts. Le déploiement (phase 2) exige l'approbation
+# humaine et le cluster : il se lance sur le PC de démonstration (pipeline-pc-a.yml).
+name: Pipeline MLOps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "config/**"
+      - "requirements.txt"
+      - ".github/workflows/pipeline.yml"
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Fichier de l'archive UCI Bank Marketing à traiter"
+        type: choice
+        options: [bank-full.csv, bank.csv]
+        default: bank-full.csv
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    name: Phase 1 (Data → Training → QA → Gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATASET: ${{ inputs.dataset || 'bank-full.csv' }}
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_SECURE: "false"
+      MLFLOW_TRACKING_URI: file:./mlruns
+      PIPELINE_AUTHOR: ${{ github.actor }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer les dépendances fixées
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Générer des identifiants MinIO jetables
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "MINIO_ROOT_USER=ci-$(openssl rand -hex 4)" >> "$GITHUB_ENV"
+          echo "MINIO_ROOT_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Démarrer MinIO et créer les buckets
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z server /data
+          for attempt in $(seq 1 30); do
+            python -m src.storage.init_buckets && exit 0
+            sleep 2
+          done
+          echo "MinIO n'a pas démarré" && exit 1
+
+      - name: Télécharger le dataset UCI et vérifier son empreinte
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/uci.zip" https://archive.ics.uci.edu/static/public/222/bank+marketing.zip
+          unzip -q -o "$RUNNER_TEMP/uci.zip" -d "$RUNNER_TEMP/uci"
+          unzip -q -o -j "$RUNNER_TEMP/uci/bank.zip" "$DATASET" -d data/raw
+          case "$DATASET" in
+            bank-full.csv) expected=d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d ;;
+            bank.csv)      expected=dc8d576e9bda0f41ee891251bd84bab9a39ce576cba715aac08adc2374a01fde ;;
+          esac
+          echo "$expected  data/raw/$DATASET" | sha256sum --check
+
+      - name: Déposer le dataset dans MinIO (datasets/incoming/)
+        run: python -m src.data.deposit "data/raw/$DATASET"
+
+      - name: Lancer le pipeline multi-agents (LangGraph)
+        run: python -m src.orchestration.run pipeline --raw "s3://datasets/incoming/$DATASET" | tee pipeline.log
+
+      - name: Résumé de l'exécution
+        if: always()
+        run: |
+          {
+            echo "## Pipeline MLOps — $DATASET"
+            echo '```'
+            cat pipeline.log 2>/dev/null | grep -v '^\[OK\]' || echo "Pas de journal : le pipeline n'a pas démarré."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Joindre les rapports (QA, Gate, état, échec éventuel)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-reports-${{ github.run_number }}
+          path: |
+            artifacts/reports/
+            artifacts/models/*/training_result.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -53,7 +53,8 @@ def run_classic(
 
     print("3/3 Contrôle qualité")
     _, decision, folder = run_quality_step(
-        data_dir, model_dir, pipeline_run_id, artifacts_dir / "reports"
+        data_dir, model_dir, pipeline_run_id, artifacts_dir / "reports",
+        artifacts_dir=artifacts_dir,
     )
     upload_reports(folder, pipeline_run_id)
     print(f"Décision du Quality Gate : {decision['decision']}")

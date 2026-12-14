@@ -17,7 +17,7 @@ class PipelineState(TypedDict, total=False):
     artifacts_dir: str
     status: Literal[
         "running", "failed", "gate_failed", "awaiting_approval",
-        "rejected", "approval_invalid", "release_authorized", "released",
+        "rejected", "approval_invalid", "release_authorized", "released", "rolled_back",
     ]
     current_step: str
     errors: Annotated[list[str], operator.add]

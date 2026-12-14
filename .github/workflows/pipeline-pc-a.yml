@@ -1,0 +1,94 @@
+# Pipeline complet déclenché depuis GitHub Actions, exécuté sur le PC de démonstration (PC A).
+#
+# Pourquoi un « runner auto-hébergé » : l'interface d'approbation, MinIO et le cluster
+# Kubernetes (minikube) tournent sur PC A ; les machines de GitHub n'y ont pas accès.
+# Le runner GitHub installé sur PC A reçoit le travail et l'exécute dans le dossier du projet.
+#
+# Utilisation (onglet Actions → « Pipeline sur PC A » → Run workflow) :
+#   phase = pipeline : Data → Training → QA → Gate (dataset local data/raw/… ou déposé
+#                      dans MinIO s3://datasets/incoming/…)
+#   phase = release  : approbation vérifiée → Agent Release → Docker + Kubernetes
+#                      (refusé sans approbation humaine valide dans l'interface)
+#   phase = rollback : retour au modèle précédemment déployé
+#
+# Sécurité :
+# - déclenchement MANUEL uniquement (workflow_dispatch) : seuls les membres ayant
+#   les droits d'écriture sur le dépôt peuvent le lancer ; jamais sur une pull request ;
+# - les champs saisis passent par des variables d'environnement et sont validés
+#   par une expression régulière avant usage (pas d'injection de commande) ;
+# - le runner n'est démarré que pendant la démonstration (run.cmd), sous le compte
+#   de l'utilisateur, et seul l'Agent Release touche au cluster.
+name: Pipeline sur PC A (déploiement)
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "Phase à exécuter"
+        type: choice
+        options: [pipeline, release, rollback]
+        default: pipeline
+      dataset:
+        description: "phase=pipeline : data/raw/<fichier>.csv ou s3://datasets/incoming/<fichier>.csv"
+        type: string
+        default: data/raw/bank-full.csv
+      run_id:
+        description: "phase=release : identifiant du run approuvé (ex. 20261214T131359Z-271d7a)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-a-cluster
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.phase }} sur PC A
+    runs-on: [self-hosted, bank-mlops]
+    timeout-minutes: 30
+    env:
+      PHASE: ${{ inputs.phase }}
+      DATASET: ${{ inputs.dataset }}
+      RUN_ID: ${{ inputs.run_id }}
+      PROJECT_DIR: ${{ vars.BANK_MLOPS_HOME }}
+      RELEASE_TARGET: minikube
+      PIPELINE_AUTHOR: ${{ github.actor }}
+      PYTHONIOENCODING: utf-8
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Vérifier le dossier du projet et la version du code
+        run: |
+          if (-not $env:PROJECT_DIR -or -not (Test-Path "$env:PROJECT_DIR\.venv\Scripts\python.exe")) {
+            throw "Variable de dépôt BANK_MLOPS_HOME absente ou incorrecte (dossier du projet sur PC A)."
+          }
+          $head = git -C $env:PROJECT_DIR rev-parse HEAD
+          "Code exécuté : $head"
+          "Commit qui a déclenché : $env:GITHUB_SHA"
+          if ($head -ne $env:GITHUB_SHA) {
+            Write-Warning "Le dossier du projet n'est pas sur le commit déclencheur : faire git pull sur main."
+          }
+
+      - name: Exécuter la phase demandée
+        working-directory: ${{ vars.BANK_MLOPS_HOME }}
+        run: |
+          $py = ".\.venv\Scripts\python.exe"
+          switch ($env:PHASE) {
+            "pipeline" {
+              if ($env:DATASET -notmatch '^(data/raw/[A-Za-z0-9._-]+\.csv|s3://datasets/incoming/[A-Za-z0-9._-]+\.csv)$') {
+                throw "Dataset refusé : data/raw/<fichier>.csv ou s3://datasets/incoming/<fichier>.csv"
+              }
+              & $py -m src.orchestration.run pipeline --raw $env:DATASET
+            }
+            "release" {
+              if ($env:RUN_ID -notmatch '^\d{8}T\d{6}Z-[a-f0-9]{6}$') { throw "Identifiant de run invalide." }
+              & $py -m src.orchestration.run release --run-id $env:RUN_ID --require-release
+            }
+            "rollback" { & $py -m src.orchestration.run rollback }
+            default { throw "Phase inconnue." }
+          }
+          exit $LASTEXITCODE
