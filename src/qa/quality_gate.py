@@ -1,7 +1,7 @@
 """Quality Gate déclaratif : applique les seuils d'un fichier YAML à un rapport QA.
 
 Contrat : le dictionnaire renvoyé correspond à gate_decision.json
-de docs/contracts/qa_report.md (version 1.0).
+du contrat n°1 qa_report (version 1.0, document d'équipe).
 """
 import hashlib
 import math

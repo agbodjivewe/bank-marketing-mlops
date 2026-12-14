@@ -1,6 +1,6 @@
 """Approbation humaine liée à un modèle précis.
 
-Contrat : approval.json de docs/contracts/qa_report.md (section 5).
+Contrat : approval.json du contrat n°1 (section 5, document d'équipe).
 Une approbation n'est valable que pour un couple (run_id, model_sha256).
 """
 import json

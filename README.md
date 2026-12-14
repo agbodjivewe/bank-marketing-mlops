@@ -210,14 +210,12 @@ src/comparison/     Pipeline classique vs agentique
 frontend/           Interface React (Vite, TypeScript)
 config/             Seuils du Quality Gate (quality_gate.yaml)
 docker/, k8s/       Image du service et manifestes Kubernetes
-docs/               Compte rendu des étapes, contrats, script de démonstration
 ```
 
 ## Documentation
 
-- [Compte rendu des étapes et décisions](docs/compte_rendu_etapes.md)
-- [Contrat d'état LangGraph](docs/contracts/pipeline_state.md)
-- [Script de démonstration](docs/demo.md)
+Le rapport, le compte rendu des étapes, les contrats d'intégration et le script de démonstration
+sont des documents d'équipe : ils ne sont pas dans ce dépôt.
 
 ## Limites connues
 

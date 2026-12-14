@@ -1,4 +1,4 @@
-"""Graphes LangGraph du pipeline (contrat n°2 : docs/contracts/pipeline_state.md).
+"""Graphes LangGraph du pipeline (contrat n°2 pipeline_state, document d'équipe).
 
 L'approbation humaine peut prendre des heures : le pipeline est donc coupé en deux phases.
 
