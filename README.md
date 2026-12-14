@@ -228,3 +228,9 @@ docs/               Rapport, compte rendu des étapes, contrat d'état, script d
 - La robustesse est mesurée mais n'est pas une règle du Quality Gate.
 - Le runner auto-hébergé exécute du code venu de GitHub sur le PC de démonstration : ne le démarrer que pendant la démo.
 - Le modèle réel ne respecte pas la règle d'équité selon l'âge : il n'est pas déployé (D15).
+
+## Licence
+
+Code sous licence [MIT](LICENSE). Le jeu de données Bank Marketing n'est pas inclus : il est
+diffusé par l'UCI Machine Learning Repository sous licence CC BY 4.0 (Moro, Cortez et Rita, 2014)
+et se télécharge sur https://archive.ics.uci.edu/dataset/222/bank+marketing.
