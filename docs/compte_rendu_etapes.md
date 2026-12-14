@@ -309,6 +309,19 @@ Modifications apportées au contrat après discussion :
 | Rapport | Fig. 7 et 8 ajoutées en 4.5 (captures du membre 1, à la place du 🟡 du membre 3, car le run réel n'existe que sur le PC A ; membre 3 prévenu) ; légendes des Fig. 4 à 6 corrigées (« données simulées ») |
 | Statut | ✅ ; les seuls 🟡 restants du rapport sont ceux du membre 2 (orchestration, stockage, déploiement, limites) |
 
+#### Étape A-14 — Service de prédiction (base du déploiement)
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `feature/serving` (depuis `main`) |
+| Pourquoi | Rien n'existait pour le déploiement (ni service, ni Dockerfile, ni manifeste). Le service de prédiction est utile quelle que soit la répartition décidée avec le membre 2 pour Docker/K8s |
+| Fichiers | `src/serving/app.py` : FastAPI, `GET /health`, `POST /predict` ; lancement `uvicorn src.serving.app:create_app --factory` · `tests/test_serving.py` (7 tests) |
+| Garde-fous | SHA-256 du modèle recalculé au démarrage et comparé à `MODEL_SHA256` (empreinte approuvée) : différent ou absent → le service refuse de démarrer, et le modèle (pickle) n'est chargé qu'après ce contrôle · `duration` refusée (fuite) · colonnes manquantes ou inconnues refusées (422) · 1 à 1000 clients par requête |
+| Vérification réelle | Modèle `bfc0508e…` servi en local (port 8090, hors Kubernetes : simple essai, pas un déploiement) : `/health` OK ; 2 clients de `test.csv` → probabilités 0,179 et 0,230 ; requête avec `duration` → HTTP 422 ; démarrage avec une mauvaise empreinte → `ModelIntegrityError … démarrage refusé` |
+| Tests | Suite complète : 152 passed |
+| Statut | ✅ ; Dockerfile, manifestes K8s et branchement dans `run_release_agent` : selon la réponse du membre 2 |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
