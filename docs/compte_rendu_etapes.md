@@ -320,7 +320,19 @@ Modifications apportées au contrat après discussion :
 | Garde-fous | SHA-256 du modèle recalculé au démarrage et comparé à `MODEL_SHA256` (empreinte approuvée) : différent ou absent → le service refuse de démarrer, et le modèle (pickle) n'est chargé qu'après ce contrôle · `duration` refusée (fuite) · colonnes manquantes ou inconnues refusées (422) · 1 à 1000 clients par requête |
 | Vérification réelle | Modèle `bfc0508e…` servi en local (port 8090, hors Kubernetes : simple essai, pas un déploiement) : `/health` OK ; 2 clients de `test.csv` → probabilités 0,179 et 0,230 ; requête avec `duration` → HTTP 422 ; démarrage avec une mauvaise empreinte → `ModelIntegrityError … démarrage refusé` |
 | Tests | Suite complète : 152 passed |
-| Statut | ✅ ; Dockerfile, manifestes K8s et branchement dans `run_release_agent` : selon la réponse du membre 2 |
+| Statut | ✅ PR #16 fusionnée (`c9e071e`) |
+
+#### Étape A-15 — Reprise de l'API de pilotage du membre 2
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `feature/pipeline-api` (depuis `main`) |
+| Origine | Passation du membre 2 (archive de son dépôt, PC B). Inspection en lecture seule : sa branche et ses 2 stashs sont déjà dans `main` ou obsolètes (anciens `qa_node.py`/`state.py`) ; seul `src/api/main.py`, jamais poussé, était nouveau. Son `.env` n'a été ni ouvert ni copié |
+| Intégration | Son code devient un routeur ajouté (`src/api/pipeline_routes.py`), sans remplacer l'API du membre 3 : `GET /api/health`, `POST /api/pipeline` (phase 1), `GET /api/pipeline/{run_id}`, `POST /api/release/{run_id}` (phase 2). Chemin renommé (`/runs/{id}` → `/api/pipeline/{id}`) pour ne pas se confondre avec `/api/runs/{id}` (QA). Garde-fous conservés : identifiant de run validé, dataset CSV obligatoirement sous `data/raw` |
+| Tests | `tests/test_pipeline_api.py` : 8 tests (graphes simulés). Suite complète : 160 passed |
+| Vérification réelle | API lancée sur le PC A : `/api/health` OK ; `/api/pipeline/20261213T140010Z-42638f` → `gate_failed`, FAIL, `bfc0508e…` ; `/api/release/…` → « Aucune approbation pour ce run : déploiement interdit » ; dataset hors `data/raw` → 400 ; `/api/runs` (QA) toujours servi |
+| Statut | ✅ |
 
 ### Membre 2 — PC B
 
@@ -506,7 +518,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D13 | 12/12/2026 | NON RETENU (voir D15) — proposition : seuil de décision par tranche d'âge, choisi sur le train (hors-pli) pour respecter la règle d'équité du Gate | Relever le seuil du Gate ; seuil unique ; retirer `age` ; `ThresholdOptimizer` | Seule piste qui respecte toutes les règles sans les modifier ; contexte de prospection (pas de refus de service) ; prix : recall 0,639 → 0,508 | Équipe (non retenu, D15) |
 | D14 | 12/12/2026 | Le professeur a donné son accord pour l'interface React ; le code Streamlit est retiré de `main` (PR #4). `streamlit==1.40.1` reste dans `requirements.txt`, marqué temporaire | Conserver Streamlit tant que React n'est pas validé (D12) | Accord du professeur pour React, communiqué par M3. Le retrait de la dépendance dans `requirements.txt`, fichier partagé, reste à décider par l'équipe | Équipe |
 | D15 | 13/12/2026 | **Option B** : aucune correction d'équité retenue ; le modèle reste refusé par le Quality Gate ; les expériences (seuils par âge, ExponentiatedGradient, ThresholdOptimizer, retrait de `age`, seuil unique) sont présentées dans le rapport | A : seuils par âge (D13) | Membre 2 : règle de décision dépendant directement de l'âge, baisse du recall (0,639 → 0,508), aucune méthode sans âge n'atteint la PR-AUC de 0,40. Pas d'unanimité pour A (M1 et M3 favorables) → option prudente. `run_qa` n'est pas modifié ; la PR brouillon `feature/fairness-thresholds` n'est pas fusionnée | Équipe |
-| D16 | | | | | |
+| D16 | 14/12/2026 | Le déploiement Docker/Kubernetes, non commencé, est repris par M1 sur le PC A ; M2 garde ses sections du rapport et présentera le déploiement à la soutenance. M2 et M3 étant indisponibles, les PR sont fusionnées par M1 dès que la CI est verte, avec relecture par les pairs après fusion | Attendre M2 ; supprimer le déploiement du périmètre | Passation écrite de M2 (état d'avancement du 14/12, « à reprendre ») ; le déploiement est exigé par le sujet ; rendu imminent. Les PR restent obligatoires (pas de push sur `main`) | M1, sur passation de M2 |
+| D17 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 

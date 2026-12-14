@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api.pipeline_routes import router as pipeline_router
 from src.api.qa_routes import router as qa_router
 
 app = FastAPI(title="Bank Marketing MLOps API")
@@ -13,3 +14,4 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(qa_router)
+app.include_router(pipeline_router)
