@@ -1,11 +1,13 @@
 """Génère le rapport en PDF à partir de docs/rapport/rapport.md.
 
     python -m src.reporting.report_pdf
+    python -m src.reporting.report_pdf --source docs/soutenance/fiche_membre1_wilfried.md --compact
 
 Markdown → HTML mis en page pour l'impression (A4, numéros de page) → PDF avec le
 navigateur Microsoft Edge (ou Chrome) en mode sans fenêtre. Aucune dépendance de plus :
 la bibliothèque Markdown est déjà installée avec MLflow.
 Résultat : docs/rapport/rapport.pdf (non versionné : *.pdf est dans .gitignore).
+--compact : pas de page de titre ni de saut de page par section (fiches de soutenance).
 """
 
 from __future__ import annotations
@@ -62,6 +64,15 @@ thead:has(th:empty:first-child + th:empty:last-child) { display: none; }
 blockquote { border-left: 3px solid #17607a; margin: 3mm 0; padding: 0 4mm; color: #333; }
 """
 
+# Fiches courtes : titre en haut de la première page, sections à la suite.
+COMPACT_CSS = """
+@page :first { @bottom-center { content: counter(page) " / " counter(pages);
+                                font: 9pt 'Segoe UI', sans-serif; color: #666; } }
+h1 { font-size: 18pt; margin: 0 0 2mm; }
+h1 + p { font-size: 11pt; margin-bottom: 4mm; }
+h2 { break-before: auto; margin-top: 7mm; break-after: avoid; }
+"""
+
 
 def find_browser() -> str:
     for path in BROWSERS:
@@ -90,7 +101,7 @@ def add_blank_lines_before_lists(text: str) -> str:
     return "\n".join(out)
 
 
-def build_html(source: Path) -> str:
+def build_html(source: Path, compact: bool = False) -> str:
     text = add_blank_lines_before_lists(source.read_text(encoding="utf-8"))
     body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
     # La page de titre se termine au premier trait horizontal ; les autres traits
@@ -98,21 +109,24 @@ def build_html(source: Path) -> str:
     # Seuls les codes longs (empreintes SHA-256…) peuvent être coupés n'importe où :
     # sinon le texte justifié s'étire sur la ligne précédente.
     body = re.sub(r"<code>([^<]{28,})</code>", r'<code class="long">\1</code>', body)
-    body = body.replace("<hr />", '<hr class="cover-end" />', 1)
+    if not compact:
+        body = body.replace("<hr />", '<hr class="cover-end" />', 1)
     body = re.sub(r"<hr />\s*(?=<h2)", "", body)
+    css = CSS + (COMPACT_CSS if compact else "")
     base = source.parent.resolve().as_uri() + "/"
     return (f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
-            f'<base href="{base}"><title>Rapport — Projet 4</title>'
-            f"<style>{CSS}</style></head><body>{body}</body></html>")
+            f'<base href="{base}"><title>Projet 4 — {source.stem}</title>'
+            f"<style>{css}</style></head><body>{body}</body></html>")
 
 
-def build_pdf(source: Path = REPORT, output: Path | None = None) -> Path:
+def build_pdf(source: Path = REPORT, output: Path | None = None,
+              compact: bool = False) -> Path:
     output = (output or source.with_suffix(".pdf")).resolve()
     output.unlink(missing_ok=True)
     # ignore_cleanup_errors : Edge peut garder un fichier de profil ouvert quelques instants.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         html = Path(tmp) / "rapport.html"
-        html.write_text(build_html(source), encoding="utf-8")
+        html.write_text(build_html(source, compact), encoding="utf-8")
         subprocess.run([find_browser(), "--headless=new", "--disable-gpu",
                         f"--user-data-dir={Path(tmp) / 'profile'}",  # Edge déjà ouvert : profil séparé
                         "--no-pdf-header-footer", "--allow-file-access-from-files",
@@ -136,6 +150,9 @@ def _wait_until_written(path: Path, timeout: float) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Génère docs/rapport/rapport.pdf")
+    parser = argparse.ArgumentParser(description="Génère un PDF à partir d'un fichier Markdown")
+    parser.add_argument("--source", type=Path, default=REPORT)
     parser.add_argument("--output", type=Path, default=None)
-    print(build_pdf(output=parser.parse_args().output))
+    parser.add_argument("--compact", action="store_true")
+    args = parser.parse_args()
+    print(build_pdf(args.source, args.output, args.compact))

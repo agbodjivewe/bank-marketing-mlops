@@ -15,3 +15,13 @@ def test_html_has_cover_page_figures_and_breakable_hashes():
     assert "Mohammed AMEKSA" in html
     assert html.count("<img") == 8
     assert '<code class="long">d1513ec63b385506' in html
+
+
+def test_compact_mode_has_no_cover_page(tmp_path):
+    source = tmp_path / "fiche.md"
+    source.write_text("# Fiche\n\n| | |\n|---|---|\n| a | b |\n\n---\n\n## 1. Partie\n\ntexte\n",
+                      encoding="utf-8")
+    html = report_pdf.build_html(source, compact=True)
+    assert 'class="cover-end"' not in html
+    assert "break-before: auto" in html
+    assert 'class="cover-end"' in report_pdf.build_html(source)
