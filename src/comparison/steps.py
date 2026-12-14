@@ -42,9 +42,13 @@ def run_quality_step(
         "age_group": age_to_group(X_test["age"].to_numpy()),
         "marital": X_test["marital"].to_numpy(),
     }
+    # Données simulées (src/data/simulated_dataset.py) : le modèle est nommé SIMULATED_…
+    # pour que l'interface affiche le run comme « DÉMO » et non comme un vrai résultat.
+    simulated = str(metadata.get("raw", {}).get("file_name", "")).startswith("simulated")
     report = run_qa(
         model, X_test, y_test, sensitive,
         run_id=pipeline_run_id,
+        model_name="SIMULATED_bank_marketing_classifier" if simulated else "bank_marketing_classifier",
         model_sha256=training["model_sha256"],
         test_sha256=metadata["files"]["test"]["sha256"],
     )

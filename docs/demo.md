@@ -19,7 +19,7 @@ Dans PowerShell, à la racine du projet, environnement activé (`.venv\Scripts\A
 | 5 | Un run complet déjà fait (filet de sécurité) | `python -m src.orchestration.run pipeline` → noter le `pipeline_run_id` | 🟢 |
 | 6 | MLflow | Terminal dédié : `python -m mlflow ui --backend-store-uri ./mlruns --port 5000` | 🟢 |
 | 7 | API + interface React | Runs de démonstration : `python -m src.dashboard.demo` (crée seulement ceux qui manquent) · Terminal 1 : `python -m uvicorn src.api.main:app --port 8000` · Terminal 2 : `cd frontend; npm install; npm run dev` | 🟢 |
-| 8 | Kubernetes | `minikube start` **seulement si** l'agent Release est livré | 🟡 membre 2 |
+| 8 | Kubernetes | Docker Desktop lancé, puis `minikube start` ; vérifier `kubectl --context minikube get nodes` → `Ready`. Préparer un run simulé PASS **non approuvé** : `python -m src.data.simulated_dataset` puis `python -m src.orchestration.run pipeline --raw data/raw/simulated_bank.csv` (noter son identifiant) | 🟢 |
 | 9 | Onglets ouverts | MinIO `http://localhost:9001` · MLflow `http://localhost:5000` · React `http://localhost:5173` · GitHub (onglet *Actions* et liste des PR) · `docs/rapport/figures/fig2_equite_age.png` | — |
 | 10 | Terminal lisible | Police agrandie (Ctrl + molette), fenêtre plein écran | — |
 
@@ -149,11 +149,22 @@ Résultat réel : **9 passed**. À commenter :
 
 ---
 
-## 9. Release Docker / Kubernetes — 1 min — M2 🟡
+## 9. Release Docker / Kubernetes — 1 min 30 — M2 🟢
 
-L'Agent Release (`src/agents/release_agent.py`, PR #12) est livré : il vérifie les preuves mais **n'exécute pas encore de déploiement**. Seulement si le déploiement Docker/K8s est branché d'ici là : déroulé préparé par le membre 2, montrer `kubectl get pods` et préciser que seul l'agent Release a les droits Kubernetes.
+1. Dans l'interface, approuver le run **simulé** préparé (marqué DÉMO), avec un commentaire « données simulées ».
+2. Lancer la phase 2 avec le déploiement activé :
 
-> Sinon : « L'agent Release est branché dans le graphe et revérifie tout avant d'autoriser. Sans approbation valide, il n'est jamais appelé. Le déploiement effectif est la prochaine étape. »
+```powershell
+$env:RELEASE_TARGET = "minikube"
+python -m src.orchestration.run release --run-id <run simulé>
+```
+
+Résultat réel (14/12/2026, run `20261214T131359Z-271d7a`) : trace « image bank-mlops-serving:6e36c2271f6c construite et déployée sur Kubernetes », `status: released`, en 23 s.
+
+3. Montrer le cluster : `kubectl --context minikube -n bank-mlops get deploy,pods,svc` → pod `Running 1/1`.
+4. Montrer le refus sur le vrai modèle, **avec le déploiement toujours activé** : `python -m src.orchestration.run release --run-id 20261213T140010Z-42638f` → « Aucune approbation pour ce run : déploiement interdit ».
+
+> « Seul l'Agent Release touche Kubernetes, et seulement après Gate PASS, approbation humaine et empreinte vérifiée. Le pod revérifie lui-même l'empreinte au démarrage. Ce qui tourne ici est un modèle entraîné sur des **données simulées** : notre vrai modèle, lui, est bloqué par le Gate. »
 
 ---
 

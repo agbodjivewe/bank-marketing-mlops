@@ -114,17 +114,40 @@ def run_release_agent(state: Dict[str, Any]) -> Dict[str, Any]:
                 f"Approbation invalide : {verification.get('reason', 'raison inconnue')}"
             )
 
-        # 5. Autoriser la release. Le déploiement effectif sera branché
-        # dans l'étape Docker/Kubernetes.
+        verified = [
+            "Agent Release : modèle téléchargé et SHA-256 vérifié.",
+            "Agent Release : Quality Gate PASS confirmé.",
+            "Agent Release : approbation humaine vérifiée.",
+        ]
+
+        # 5. Déploiement effectif, seulement si une cible est configurée.
+        # RELEASE_TARGET=minikube : image Docker + Kubernetes (src/release/deploy.py).
+        # Sans cible (défaut, et en CI) : release autorisée, rien n'est déployé.
+        target = os.getenv("RELEASE_TARGET", "none")
+        if target == "minikube":
+            from src.release.deploy import deploy_model
+
+            image = deploy_model(model_path, actual_sha)
+            return {
+                "current_step": "release",
+                "status": "released",
+                "release_status": "RELEASED",
+                "image_tag": image,
+                "trace": verified + [
+                    f"Agent Release : image {image} construite et déployée sur Kubernetes "
+                    "(minikube, namespace bank-mlops), pod prêt.",
+                ],
+            }
+        if target != "none":
+            raise ValueError(f"RELEASE_TARGET inconnu : {target}")
+
         return {
             "current_step": "release",
             "status": "release_authorized",
             "release_status": "AUTHORIZED",
-            "trace": [
-                "Agent Release : modèle téléchargé et SHA-256 vérifié.",
-                "Agent Release : Quality Gate PASS confirmé.",
-                "Agent Release : approbation humaine vérifiée.",
-                "Agent Release : release autorisée, déploiement non exécuté.",
+            "trace": verified + [
+                "Agent Release : release autorisée, déploiement non exécuté "
+                "(aucune cible RELEASE_TARGET configurée).",
             ],
         }
 

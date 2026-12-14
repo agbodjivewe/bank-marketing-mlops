@@ -1,0 +1,7 @@
+# Espace de noms dédié : le service de prédiction est isolé du reste du cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bank-mlops
+  labels:
+    app.kubernetes.io/part-of: bank-marketing-mlops
