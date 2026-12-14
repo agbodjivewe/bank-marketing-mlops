@@ -403,6 +403,7 @@ Modifications apportées au contrat après discussion :
 | Vérifications réelles | **Tests** : 192 passent. **Phase 1 réelle** `20261214T141232Z-b93e0c` : comparée au modèle en production `6e36c227…` sur le même test → pas de régression (F1 +0,102 ; P +0,105 ; R +0,033 ; PR-AUC +0,140) ; robustesse : PR-AUC −0,020 (bruit) / −0,022 (catégories inconnues) ; Gate FAIL (équité âge seule), F1 0,4592 identique au 13/12 ; fiche : commit `27e1174`, `code_modified: true`, auteur `agbodjivewe`. **Dépôt MinIO** : `bank.csv` déposé puis lu par l'Agent Data, run `20261214T141459Z-6dc22f` : **régression du rappel (−0,125) détectée**, Gate FAIL (archivé). **CI répétée en local** avec un MinIO jetable (port 9100) : extraction + SHA-256 OK, dépôt, phase 1 complète, « aucun modèle en production » |
 | Vérifications Kubernetes | Redéploiement du run approuvé `20261214T131359Z-271d7a` : 2/2 répliques, `production.json` écrit. **Rollback automatique réel** : version cassée (empreinte attendue fausse) → pod en erreur, `rollout status` échoue après 90 s, `rollout undo`, anciennes répliques toujours servies, `/health` OK avec `6e36c227…` (révision 3). **Registre** : image `localhost:5000/bank-mlops-serving:6e36c2271f6c` poussée, événement « Successfully pulled image » (révision 4). **Rollback manuel** sans modèle précédent : refusé, cluster intact. `release --require-release` sur le run réel : code 3 |
 | Incidents | Caractère « ↳ » non affichable par la console Windows (cp1252) → remplacé par « · ». Un redéploiement du même modèle écrasait le vrai « previous » du registre → corrigé et testé |
+| Publication | Dépôt destiné à devenir public : historique vérifié (aucun secret, seul `.env.example` factice) ; licence **MIT** ajoutée (`LICENSE`, titulaires : les trois membres) ; jeu UCI non inclus (CC BY 4.0). Avant le passage en public : accord de M2 et M3 (adresses e-mail visibles dans les commits) et approbation obligatoire des workflows de forks (runner auto-hébergé) |
 | Statut | ✅ — à relire par M2 (Release, CI/CD) et M3 (QA : comparaison, robustesse) |
 
 ### Membre 2 — PC B
@@ -631,7 +632,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #17 | `feature/pipeline-api` → `main` | API de pilotage du pipeline (reprise du travail du membre 2) | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `30869e3`) |
 | #18 | `feature/deployment` → `main` | Déploiement Docker + Kubernetes par l'Agent Release, données simulées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `f842d56`) |
 | #19 | `docs/readme` → `main` | README réécrit pour tout le pipeline ; PR #15 à #18 notées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `27e1174`) |
-| #__ | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | | ☐ | |
+| #20 | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | À relire par M2 et M3 (D17) | ✅ | 14/12/2026 (squash, `a0ed211`) |
+| #__ | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ☐ | |
 
 ---
 
