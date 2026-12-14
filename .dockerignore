@@ -1,0 +1,8 @@
+# Liste blanche : seuls ces fichiers entrent dans l'image de prédiction.
+# (.env, données, mlruns, .git, etc. sont exclus par la première ligne.)
+*
+!requirements-serving.txt
+!src/__init__.py
+!src/serving/
+!artifacts/release/*/model.joblib
+**/__pycache__

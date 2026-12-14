@@ -275,3 +275,63 @@ def test_approval_check_failure_stops_and_notifies(gated_run, uploads: list) -> 
         (artifacts / "reports" / RUN_ID / "failure.json").read_text(encoding="utf-8")
     )
     assert failure["failed_step"] == "approval"
+
+
+def test_release_deploys_when_a_target_is_configured(
+    gated_run, uploads: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RELEASE_TARGET=minikube : après approbation valide, l'Agent Release déploie."""
+    from src.release import deploy
+
+    artifacts, report, decision, _ = gated_run()
+    save_approval(create_approval(report, decision, "APPROVED", "Membre 1"),
+                  artifacts / "reports")
+    deployed = []
+    monkeypatch.setenv("RELEASE_TARGET", "minikube")
+    monkeypatch.setattr(deploy, "deploy_model",
+                        lambda path, sha: deployed.append(sha) or f"bank-mlops-serving:{sha[:12]}")
+
+    state = run_phase2(artifacts)
+
+    assert state["status"] == "released"
+    assert state["release_status"] == "RELEASED"
+    assert state["image_tag"].startswith("bank-mlops-serving:")
+    assert deployed == [state["model_sha256"]]
+
+
+def test_deployment_failure_stops_and_notifies(
+    gated_run, uploads: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.release import deploy
+
+    artifacts, report, decision, _ = gated_run()
+    save_approval(create_approval(report, decision, "APPROVED", "Membre 1"),
+                  artifacts / "reports")
+    monkeypatch.setenv("RELEASE_TARGET", "minikube")
+
+    def broken(path, sha):
+        raise deploy.DeploymentError("Échec de « kubectl apply »")
+
+    monkeypatch.setattr(deploy, "deploy_model", broken)
+
+    state = run_phase2(artifacts)
+
+    assert state["status"] == "failed"
+    assert state["release_status"] == "FAILED"
+    failure = json.loads((artifacts / "reports" / RUN_ID / "failure.json").read_text(encoding="utf-8"))
+    assert failure["failed_step"] == "release"
+
+
+def test_rejected_model_is_never_deployed(
+    gated_run, uploads: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.release import deploy
+
+    artifacts, report, decision, _ = gated_run()
+    save_approval(create_approval(report, decision, "REJECTED", "Membre 3", "équité"),
+                  artifacts / "reports")
+    monkeypatch.setenv("RELEASE_TARGET", "minikube")
+    monkeypatch.setattr(deploy, "deploy_model",
+                        lambda path, sha: pytest.fail("déploiement d'un modèle rejeté"))
+
+    assert run_phase2(artifacts)["status"] == "rejected"

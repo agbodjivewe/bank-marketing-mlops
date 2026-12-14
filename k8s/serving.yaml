@@ -1,0 +1,70 @@
+# Service de prédiction. Appliqué UNIQUEMENT par l'Agent Release, après approbation valide.
+# ${IMAGE} et ${MODEL_SHA256} sont remplacés par l'Agent Release (src/release/deploy.py).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bank-mlops-serving
+  namespace: bank-mlops
+  labels:
+    app: bank-mlops-serving
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bank-mlops-serving
+  template:
+    metadata:
+      labels:
+        app: bank-mlops-serving
+      annotations:
+        bank-mlops/model-sha256: "${MODEL_SHA256}"
+    spec:
+      automountServiceAccountToken: false   # le service n'a pas besoin de l'API Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: serving
+          image: ${IMAGE}
+          imagePullPolicy: Never            # image construite localement et chargée dans minikube
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MODEL_SHA256            # empreinte approuvée, revérifiée au démarrage
+              value: "${MODEL_SHA256}"
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: 8080}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bank-mlops-serving
+  namespace: bank-mlops
+spec:
+  type: ClusterIP                           # accès local : kubectl port-forward
+  selector:
+    app: bank-mlops-serving
+  ports:
+    - port: 80
+      targetPort: 8080

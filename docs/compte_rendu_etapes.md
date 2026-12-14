@@ -334,6 +334,23 @@ Modifications apportées au contrat après discussion :
 | Vérification réelle | API lancée sur le PC A : `/api/health` OK ; `/api/pipeline/20261213T140010Z-42638f` → `gate_failed`, FAIL, `bfc0508e…` ; `/api/release/…` → « Aucune approbation pour ce run : déploiement interdit » ; dataset hors `data/raw` → 400 ; `/api/runs` (QA) toujours servi |
 | Statut | ✅ |
 
+#### Étape A-16 — Déploiement Docker + Kubernetes par l'Agent Release
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `feature/deployment` (depuis `main`, décision D16) |
+| Fichiers | `docker/serving.Dockerfile`, `requirements-serving.txt`, `.dockerignore` (liste blanche) · `k8s/namespace.yaml`, `k8s/serving.yaml` · `src/release/deploy.py` · `src/agents/release_agent.py` (déploiement si `RELEASE_TARGET=minikube`) · `src/comparison/steps.py` (runs sur données simulées nommés `SIMULATED_…` → « DÉMO » dans l'interface) · `src/data/simulated_dataset.py` |
+| Sécurité | Seul l'Agent Release appelle docker/minikube/kubectl, sans shell, contexte `minikube` imposé · pod non root (uid 10001), lecture seule, `capabilities: drop ALL`, pas d'escalade, pas de jeton de compte de service, limites CPU/mémoire, sonde `/health` · le service refuse de démarrer si l'empreinte du modèle diffère |
+| Environnement | Docker 29.9.3, minikube v1.39.0 (Kubernetes v1.35.0, pilote docker, runtime containerd), kubectl v1.36.1 |
+| Contrôle de l'image | Image 694 Mo ; `docker run --read-only --cap-drop ALL` : `/health` OK, `uid=10001(app)` ; avec `MODEL_SHA256=0000` → `ModelIntegrityError … démarrage refusé` |
+| Données simulées | `python -m src.data.simulated_dataset` : 8 000 lignes, 15,3 % de « yes », cible indépendante de l'âge et du statut marital. Pipeline, mêmes seuils : run `20261214T131359Z-271d7a`, Gate PASS (F1 0,427 ; précision 0,311 ; rappel 0,686 ; PR-AUC 0,506 ; parité âge 0,028 ; marital 0,054) |
+| Approbation | Par le membre 1 dans l'interface React (« Run sur données SIMULÉES : démonstration du déploiement Kubernetes »), empreinte `6e36c227…` |
+| Déploiement réel | `RELEASE_TARGET=minikube python -m src.orchestration.run release --run-id 20261214T131359Z-271d7a` → `released` / `RELEASED`, image `bank-mlops-serving:6e36c2271f6c`, 23,14 s. `kubectl -n bank-mlops get deploy,pods,svc` : Deployment 1/1, pod `Running`, Service ClusterIP. Prédiction via `kubectl port-forward` : 2 clients simulés → 0,576 (oui) et 0,488 (non) |
+| Contre-épreuve | Même configuration, run réel `20261213T140010Z-42638f` → « Aucune approbation pour ce run : déploiement interdit » ; l'image déployée reste celle du run simulé |
+| Tests | +11 (`tests/test_deploy.py`, `tests/test_simulated_dataset.py`, 3 dans `tests/test_orchestration.py`, dont « modèle rejeté jamais déployé » et « échec de kubectl → arrêt + notification »). Suite complète : 169 passed |
+| Statut | ✅ |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________

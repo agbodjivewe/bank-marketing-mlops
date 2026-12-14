@@ -505,8 +505,34 @@ L'empreinte des seuils relie la décision à la version exacte de `config/qualit
 
 ### 4.6 Déploiement
 
-> 🟡 **À compléter par le membre 2** : image Docker, déploiement Kubernetes, vérification de
-> l'approbation par l'Agent Release (refus si l'empreinte diffère).
+Le déploiement est la dernière étape de la phase 2, exécutée par l'Agent Release seul, après trois
+vérifications : décision du Gate PASS pour ce run et ce modèle, approbation humaine valide, et
+empreinte SHA-256 recalculée sur le modèle téléchargé depuis MinIO. Il est activé par la variable
+`RELEASE_TARGET=minikube` ; sans elle (par exemple dans la CI), la release est seulement autorisée.
+
+**Image.** Le service de prédiction (FastAPI : `GET /health`, `POST /predict`) est empaqueté dans une
+image `python:3.11-slim` avec les mêmes versions de bibliothèques que l'entraînement. Le modèle approuvé
+y est copié et l'image est étiquetée avec le début de son empreinte (`bank-mlops-serving:<sha12>`) :
+on sait toujours quel modèle tourne. Un `.dockerignore` en liste blanche n'y laisse entrer ni `.env`,
+ni données, ni historique Git. Au démarrage, le service recalcule l'empreinte du fichier et refuse de
+démarrer si elle diffère de celle approuvée ; le modèle n'est chargé qu'après ce contrôle.
+
+**Kubernetes.** L'image est construite puis chargée dans minikube (pas de registre), et l'Agent Release
+applique un namespace dédié (`bank-mlops`), un Deployment et un Service, puis attend que le pod soit
+prêt (`kubectl rollout status`). Le pod tourne sans privilège : utilisateur non root, système de
+fichiers en lecture seule, aucune capacité Linux, pas de jeton d'accès à l'API Kubernetes, limites CPU
+et mémoire, sonde de disponibilité sur `/health`. `kubectl` vise explicitement le contexte `minikube`.
+
+**Démonstration (données simulées).** Notre vrai modèle étant refusé par le Gate (D15), il n'est jamais
+déployé. Pour montrer le chemin complet, le même pipeline, avec les mêmes seuils, a été exécuté sur un
+jeu de données **simulé** au format Bank Marketing, où la cible ne dépend ni de l'âge ni du statut
+marital (`src/data/simulated_dataset.py`) : run `20261214T131359Z-271d7a`, Gate PASS (F1 0,427 ;
+PR-AUC 0,506 ; écart de sélection selon l'âge 0,028). Ce run, marqué « DÉMO » dans l'interface, a été
+approuvé par un membre de l'équipe, puis l'Agent Release l'a déployé en 23 s : pod `Running 1/1`, image
+`bank-mlops-serving:6e36c2271f6c`, prédictions servies à travers le Service Kubernetes. Le même jour,
+avec le déploiement activé, la phase 2 sur le run réel `20261213T140010Z-42638f` répond toujours
+« Aucune approbation pour ce run : déploiement interdit ». Ces chiffres ne disent rien de la vraie
+campagne : ils démontrent la chaîne de déploiement, pas un modèle.
 
 ---
 
