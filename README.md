@@ -149,6 +149,7 @@ Ces runs sont nommés `SIMULATED_…` et ne doivent jamais être cités comme de
 | `python -m mlflow ui --backend-store-uri ./mlruns --port 5000` | Interface MLflow |
 | `python -m src.comparison.benchmark --repeats 5` | Comparaison orchestration classique / agentique |
 | `python -m src.reporting.figures --data-dir artifacts/data/<sha256>` | Figures du rapport |
+| `python -m src.reporting.report_pdf` | Rapport en PDF (`docs/rapport/rapport.pdf`, avec Microsoft Edge ou Chrome) |
 | `python -m src.dashboard.demo` | Runs de démonstration de l'interface (données simulées) |
 
 ## API
@@ -172,7 +173,7 @@ diffère de l'empreinte approuvée (`MODEL_SHA256`).
 ## Tests et intégration continue
 
 ```powershell
-python -m pytest -q          # 192 tests ; MinIO, Docker et kubectl sont simulés
+python -m pytest -q          # 194 tests ; MinIO, Docker et kubectl sont simulés
 cd frontend; npm test
 ```
 

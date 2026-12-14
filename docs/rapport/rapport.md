@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Établissement / cours | _à compléter_ |
-| Enseignant | _à compléter_ |
-| Membre 1 — Données et apprentissage automatique | _nom_ |
-| Membre 2 — Infrastructure, orchestration, déploiement | _nom_ |
-| Membre 3 — Qualité, Quality Gate, interface | _nom_ |
+| Établissement / cours | Université Mundiapolis — Cloud & IA |
+| Enseignant | Pr. Mohammed AMEKSA |
+| Membre 1 — Données et apprentissage automatique | Wilfried AGBODJIVE |
+| Membre 2 — Infrastructure, orchestration, déploiement | Freddy ADZABA |
+| Membre 3 — Qualité, Quality Gate, interface | Mouhamed DIAGNE |
 | Dépôt | https://github.com/agbodjivewe/bank-marketing-mlops |
 | Date | Décembre 2026 |
 
@@ -87,7 +87,7 @@ de façon que :
    registre, déploiement progressif sur deux répliques, rollback automatique, pod sans privilège) et
    tient le registre du modèle en production ; un service de prédiction qui revérifie l'empreinte du
    modèle au démarrage, et une API FastAPI qui pilote le pipeline.
-7. Une CI/CD (GitHub Actions) qui teste chaque modification (192 tests Python, plus les tests du
+7. Une CI/CD (GitHub Actions) qui teste chaque modification (194 tests Python, plus les tests du
    frontend) et **déclenche le pipeline** : phase 1 sur les machines de GitHub à chaque fusion, et
    pipeline complet jusqu'au déploiement sur le PC de démonstration.
 
@@ -379,18 +379,18 @@ désactivé quand le Gate a refusé le modèle ; le rejet exige un nom et un com
 restent côté serveur : le navigateur n'en contient aucune. L'ensemble est testé par 8 tests de l'API
 (Pytest) et 8 tests du frontend (Vitest).
 
-![Fig. 4 — Liste des runs](figures/fig4_interface_liste.png)
+![Fig. 1 — Liste des runs](figures/fig4_interface_liste.png)
 
-*Fig. 4 — Liste des runs dans l'interface de supervision (runs de démonstration, données simulées).*
+*Fig. 1 — Liste des runs dans l'interface de supervision (runs de démonstration, données simulées).*
 
-![Fig. 5 — Détail d'un run](figures/fig5_interface_detail.png)
+![Fig. 2 — Détail d'un run](figures/fig5_interface_detail.png)
 
-*Fig. 5 — Détail d'un run : métriques et résultat de chaque règle du Quality Gate (run de démonstration
+*Fig. 2 — Détail d'un run : métriques et résultat de chaque règle du Quality Gate (run de démonstration
 `demo-en-attente`, données simulées ; ces métriques ne sont pas celles de notre modèle).*
 
-![Fig. 6 — Décision enregistrée](figures/fig6_interface_decision.png)
+![Fig. 3 — Décision enregistrée](figures/fig6_interface_decision.png)
 
-*Fig. 6 — Bas de la page de détail : équité et décision d'approbation liée au SHA-256 du modèle (run de
+*Fig. 3 — Bas de la page de détail : équité et décision d'approbation liée au SHA-256 du modèle (run de
 démonstration, données simulées).*
 
 ### 3.5 Équité : corrections testées
@@ -511,9 +511,9 @@ Avec trois découpages différents, l'écart reste inférieur à 0,003 (0,4418 /
 0,4425 ; 0,4398 / 0,4402) : le choix entre les deux est donc peu significatif. Le HistGradientBoosting
 est retenu par la règle de sélection.
 
-![Fig. 1 — Comparaison des modèles](figures/fig1_comparaison_modeles.png)
+![Fig. 4 — Comparaison des modèles](figures/fig1_comparaison_modeles.png)
 
-*Fig. 1 — PR-AUC et F1 moyens en validation croisée. La ligne pointillée est la PR-AUC d'un
+*Fig. 4 — PR-AUC et F1 moyens en validation croisée. La ligne pointillée est la PR-AUC d'un
 classement au hasard (0,117), égale à la part de « yes ».*
 
 ### 4.3 Évaluation finale sur le jeu de test
@@ -528,9 +528,9 @@ empreinte de modèle et les mêmes scores. Sur une machine dotée d'un autre nom
 du fichier peut changer, car il enregistre le nombre de threads, mais les prédictions sont identiques.
 C'est pourquoi on déploie le modèle approuvé, plutôt que de le réentraîner ailleurs.
 
-![Fig. 3 — Courbe précision-rappel](figures/fig3_courbe_pr.png)
+![Fig. 5 — Courbe précision-rappel](figures/fig3_courbe_pr.png)
 
-*Fig. 3 — Courbe précision-rappel du HistGradientBoosting sur le jeu de test. Chaque seuil de
+*Fig. 5 — Courbe précision-rappel du HistGradientBoosting sur le jeu de test. Chaque seuil de
 décision correspond à un point de la courbe ; les seuils par tranche d'âge (section 4.4) donnent un
 point sous la courbe, car ils ne forment pas un seuil unique : on y gagne en précision et on y perd
 en rappel.*
@@ -578,9 +578,9 @@ entre tranches d'âge.
 | Écart de sélection, situation familiale | 0,169 | 0,094 | ≤ 0,30 ✅ |
 | Écart de rappel, âge (égalité des chances) | 0,391 | 0,157 | non contrôlé |
 
-![Fig. 2 — Sélection par tranche d'âge](figures/fig2_equite_age.png)
+![Fig. 6 — Sélection par tranche d'âge](figures/fig2_equite_age.png)
 
-*Fig. 2 — Part des clients que le modèle conseille d'appeler, par tranche d'âge, avant et après les
+*Fig. 6 — Part des clients que le modèle conseille d'appeler, par tranche d'âge, avant et après les
 seuils par âge, comparée au taux réel de souscription. Avant correction, le modèle sélectionne 77 %
 des 60 ans et plus, alors que 33 % souscrivent ; après correction, la sélection suit de près le taux
 réel.*
@@ -831,7 +831,7 @@ un arrêt propre et un diagnostic clair en cas d'échec.
 Les instructions complètes sont dans le `README.md`. L'essentiel, sous Windows (PowerShell) :
 
 ```powershell
-python -m pip install -r requirements.txt ; python -m pytest -q          # 192 tests
+python -m pip install -r requirements.txt ; python -m pytest -q          # 194 tests
 docker compose up -d ; python -m src.storage.init_buckets                # MinIO + buckets
 python -m src.orchestration.run pipeline                                 # phase 1 (bank-full.csv)
 python -m src.data.deposit data/raw/bank.csv                             # dépôt dans MinIO
@@ -844,6 +844,7 @@ $env:RELEASE_TARGET = "minikube" ; python -m src.orchestration.run release --run
 python -m src.orchestration.run rollback                                 # retour arrière
 python -m src.comparison.benchmark --repeats 5                           # classique / agentique
 python -m src.reporting.figures --data-dir artifacts/data/<sha256>       # figures
+python -m src.reporting.report_pdf                                       # rapport en PDF
 ```
 
 Le jeu de données s'obtient sur l'UCI Machine Learning Repository [1] : fichier `bank-full.csv`

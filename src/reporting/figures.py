@@ -113,7 +113,7 @@ def figure_models(train: pd.DataFrame, out: Path) -> pd.DataFrame:
     ax.set_ylabel("Score moyen (validation croisée, 5 plis)")
     ax.grid(axis="x", visible=False)
     ax.legend(loc="upper left")
-    ax.set_title("Fig. 1 — Comparaison des modèles sur le jeu d'entraînement")
+    ax.set_title("Comparaison des modèles sur le jeu d'entraînement")
     fig.savefig(out)
     plt.close(fig)
     return cv
@@ -157,7 +157,7 @@ def figure_fairness(y, proba, groups, thresholds, out: Path) -> pd.DataFrame:
     ax.set_ylim(0, 100)
     ax.grid(axis="x", visible=False)
     ax.legend(loc="upper left")
-    ax.set_title("Fig. 2 — Qui le modèle conseille-t-il d'appeler ?")
+    ax.set_title("Qui le modèle conseille-t-il d'appeler ?")
     ax.text(0.99, 0.97,
             f"Écart max de sélection : {fr(gap_before / 100)} → {fr(gap_after / 100)}\n"
             "(règle du Quality Gate : ≤ 0,30)",
@@ -195,7 +195,7 @@ def figure_pr_curve(y, proba, thresholds, out: Path) -> Dict[str, float]:
     ax.yaxis.set_major_formatter(FR_AXIS)
     ax.set_xlabel("Rappel (part des souscripteurs trouvés)")
     ax.set_ylabel("Précision (part des appels utiles)")
-    ax.set_title("Fig. 3 — Courbe précision-rappel (jeu de test)")
+    ax.set_title("Courbe précision-rappel (jeu de test)")
     fig.savefig(out)
     plt.close(fig)
     return points
