@@ -406,6 +406,17 @@ Modifications apportées au contrat après discussion :
 | Publication | Dépôt destiné à devenir public : historique vérifié (aucun secret, seul `.env.example` factice) ; licence **MIT** ajoutée (`LICENSE`, titulaires : les trois membres) ; jeu UCI non inclus (CC BY 4.0). Avant le passage en public : accord de M2 et M3 (adresses e-mail visibles dans les commits) et approbation obligatoire des workflows de forks (runner auto-hébergé) |
 | Statut | ✅ — à relire par M2 (Release, CI/CD) et M3 (QA : comparaison, robustesse) |
 
+#### Étape A-21 — Publication du dépôt et premier pipeline lancé par la CI/CD
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/publication` |
+| Publication | Dépôt public (D18) ; GitHub reconnaît la licence MIT (API : `visibility: public`, `license: MIT`). Adresse e-mail de M1 passée en privé pour les prochains commits |
+| Pipeline par la CI/CD | Workflow « Pipeline MLOps », run `49311423619`, déclenché par la fusion de la #20 dans `main` : **succès**. Étapes : dépendances 40 s, MinIO jetable + buckets 11 s, téléchargement UCI + vérification SHA-256 1 s, dépôt dans MinIO, **pipeline multi-agents 35 s**, rapports joints (`pipeline-reports-1`, 4 064 octets) |
+| Non vérifié d'ici | Contenu de la trace (journal réservé aux comptes connectés) : décision attendue Gate FAIL (équité selon l'âge), à lire dans le résumé du job |
+| Statut | ✅ |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -592,7 +603,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D15 | 13/12/2026 | **Option B** : aucune correction d'équité retenue ; le modèle reste refusé par le Quality Gate ; les expériences (seuils par âge, ExponentiatedGradient, ThresholdOptimizer, retrait de `age`, seuil unique) sont présentées dans le rapport | A : seuils par âge (D13) | Membre 2 : règle de décision dépendant directement de l'âge, baisse du recall (0,639 → 0,508), aucune méthode sans âge n'atteint la PR-AUC de 0,40. Pas d'unanimité pour A (M1 et M3 favorables) → option prudente. `run_qa` n'est pas modifié ; la PR brouillon `feature/fairness-thresholds` n'est pas fusionnée | Équipe |
 | D16 | 14/12/2026 | Le déploiement Docker/Kubernetes, non commencé, est repris par M1 sur le PC A ; M2 garde ses sections du rapport et présentera le déploiement à la soutenance. M2 et M3 étant indisponibles, les PR sont fusionnées par M1 dès que la CI est verte, avec relecture par les pairs après fusion | Attendre M2 ; supprimer le déploiement du périmètre | Passation écrite de M2 (état d'avancement du 14/12, « à reprendre ») ; le déploiement est exigé par le sujet ; rendu imminent. Les PR restent obligatoires (pas de push sur `main`) | M1, sur passation de M2 |
 | D17 | 14/12/2026 | Mise en conformité avec le PDF (A-20) réalisée par M1, y compris dans les domaines de M2 (Release, CI/CD) et M3 (QA). La robustesse est **mesurée** mais n'est **pas** une règle du Gate ; aucun seuil existant n'est modifié. Le déploiement depuis la CI passe par un runner auto-hébergé sur PC A, déclenché à la main | Laisser ces points en « limites » ; ajouter une règle de robustesse ; tout exécuter sur les machines de GitHub | Le PDF les exige (livrables : « pipeline déclenché par la CI/CD », comparaison au modèle en production, rollback, push registre). Modifier les critères du Gate demande l'accord de l'équipe. GitHub n'a pas accès au cluster ni à l'approbation de PC A | M1 ; à valider par M2 et M3 |
-| D18 | | | | | |
+| D18 | 14/12/2026 | Dépôt GitHub rendu **public**, sous licence MIT | Rester privé | Historique vérifié : aucun secret (seul `.env.example` factice), aucune donnée ni modèle. Accord de M2 et M3, dont les adresses e-mail figurent dans les anciens commits (non réécrits : pas de `push --force`). Workflows de forks soumis à approbation (runner auto-hébergé) | Équipe |
+| D19 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -633,7 +645,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #18 | `feature/deployment` → `main` | Déploiement Docker + Kubernetes par l'Agent Release, données simulées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `f842d56`) |
 | #19 | `docs/readme` → `main` | README réécrit pour tout le pipeline ; PR #15 à #18 notées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `27e1174`) |
 | #20 | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | À relire par M2 et M3 (D17) | ✅ | 14/12/2026 (squash, `a0ed211`) |
-| #__ | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ☐ | |
+| #21 | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ✅ | 14/12/2026 (squash, `fb6e492`) |
+| #__ | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ☐ | |
 
 ---
 
