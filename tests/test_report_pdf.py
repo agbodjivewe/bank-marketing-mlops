@@ -1,4 +1,6 @@
 """Tests de la mise en page du rapport PDF (sans navigateur)."""
+import pytest
+
 from src.reporting import report_pdf
 
 
@@ -9,6 +11,8 @@ def test_lists_glued_to_a_paragraph_are_separated():
     assert "x :\n- pas une liste" in out  # rien ne change dans un bloc de code
 
 
+# Le rapport n'est pas sur GitHub (D19) : ce test ne tourne que sur les PC qui l'ont.
+@pytest.mark.skipif(not report_pdf.REPORT.exists(), reason="rapport absent (non versionné, D19)")
 def test_html_has_cover_page_figures_and_breakable_hashes():
     html = report_pdf.build_html(report_pdf.REPORT)
     assert 'class="cover-end"' in html

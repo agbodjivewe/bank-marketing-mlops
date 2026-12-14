@@ -149,7 +149,7 @@ Ces runs sont nommés `SIMULATED_…` et ne doivent jamais être cités comme de
 | `python -m mlflow ui --backend-store-uri ./mlruns --port 5000` | Interface MLflow |
 | `python -m src.comparison.benchmark --repeats 5` | Comparaison orchestration classique / agentique |
 | `python -m src.reporting.figures --data-dir artifacts/data/<sha256>` | Figures du rapport |
-| `python -m src.reporting.report_pdf` | Rapport en PDF (`docs/rapport/rapport.pdf`, avec Microsoft Edge ou Chrome) |
+| `python -m src.reporting.report_pdf` | Rapport en PDF (`docs/rapport/rapport.pdf`, avec Microsoft Edge ou Chrome). Le rapport n'est pas dans le dépôt : il est remis séparément |
 | `python -m src.dashboard.demo` | Runs de démonstration de l'interface (données simulées) |
 
 ## API
@@ -210,12 +210,11 @@ src/comparison/     Pipeline classique vs agentique
 frontend/           Interface React (Vite, TypeScript)
 config/             Seuils du Quality Gate (quality_gate.yaml)
 docker/, k8s/       Image du service et manifestes Kubernetes
-docs/               Rapport, compte rendu des étapes, contrat d'état, script de démonstration
+docs/               Compte rendu des étapes, contrats, script de démonstration
 ```
 
 ## Documentation
 
-- [Rapport](docs/rapport/rapport.md)
 - [Compte rendu des étapes et décisions](docs/compte_rendu_etapes.md)
 - [Contrat d'état LangGraph](docs/contracts/pipeline_state.md)
 - [Script de démonstration](docs/demo.md)
