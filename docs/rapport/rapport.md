@@ -1,6 +1,6 @@
 # Concevoir un pipeline MLOps multi-agents : prédiction de la souscription bancaire (Bank Marketing)
 
-**Projet 4 — Rapport final (BROUILLON)**
+**Projet 4 — Rapport final**
 
 | | |
 |---|---|
@@ -10,12 +10,7 @@
 | Membre 2 — Infrastructure, orchestration, déploiement | _nom_ |
 | Membre 3 — Qualité, Quality Gate, interface | _nom_ |
 | Dépôt | https://github.com/agbodjivewe/bank-marketing-mlops |
-| Date | _à compléter_ |
-
-> **Conventions de ce brouillon.** Les blocs « 🟡 À compléter » indiquent les parties à rédiger par
-> le membre concerné. Tous les chiffres viennent de mesures consignées dans
-> `docs/compte_rendu_etapes.md` : aucun résultat ne doit être ajouté sans y être d'abord noté.
-> Les références (section 9) sont à vérifier une par une avant la remise.
+| Date | Décembre 2026 |
 
 ---
 
@@ -36,9 +31,20 @@ Aucune méthode sans règle liée à l'âge ne satisfait toutes les règles. L'�
 retenir aucune correction** : le modèle reste refusé par le Gate. Le pipeline a joué son rôle en
 bloquant automatiquement un modèle performant mais inéquitable.
 
+Le déploiement est assuré par l'Agent Release, seul autorisé à toucher à Kubernetes : après avoir
+revérifié la décision du Gate, l'approbation humaine et l'empreinte du modèle, il construit une image
+Docker, la pousse dans le registre d'images du cluster et la déploie progressivement sur un cluster
+local (minikube), avec retour arrière automatique si la nouvelle version ne démarre pas. Notre vrai
+modèle n'étant jamais approuvable, cette chaîne a été démontrée sur un jeu de données **simulé** au
+même format, qui passe le Gate avec les mêmes seuils : le modèle approuvé a été déployé et sert des
+prédictions, et un rollback réel a été provoqué et réussi. Le pipeline est déclenché par GitHub
+Actions ; chaque nouveau modèle est comparé au modèle en production sur le même jeu de test, et sa
+robustesse est mesurée sur des données perturbées.
+
 Nous avons aussi mesuré l'approche agentique face à un script séquentiel classique. Les temps
-d'exécution sont équivalents (9,47 s contre 9,55 s). La différence tient à la gestion des échecs :
-le script plante, alors que le graphe s'arrête proprement, identifie l'étape fautive et notifie.
+d'exécution sont équivalents (médianes 9,38 s contre 9,42 s). La différence tient à la gestion des
+échecs : le script plante, alors que le graphe s'arrête proprement, identifie l'étape fautive et
+notifie.
 
 ---
 
@@ -73,11 +79,17 @@ de façon que :
 2. Un Agent Training qui compare quatre modèles en validation croisée, trace tout dans MLflow et
    vérifie qu'il entraîne bien sur les données annoncées.
 3. Un Agent QA et un Quality Gate déclaratif (fichier YAML) qui contrôlent les performances, la
-   fuite de données, la régression et l'équité, puis une approbation humaine liée à l'empreinte
-   exacte du modèle.
+   fuite de données, la non-régression par rapport au **modèle en production** et l'équité, et qui
+   mesurent la robustesse ; puis une approbation humaine liée à l'empreinte exacte du modèle.
 4. Une analyse d'équité comparant cinq corrections, et la décision argumentée de n'en retenir aucune.
 5. Une comparaison mesurée entre l'orchestration agentique et un script classique.
-6. Une intégration continue (GitHub Actions) qui teste automatiquement chaque modification.
+6. Un Agent Release qui déploie le modèle approuvé sur Kubernetes (image Docker poussée dans un
+   registre, déploiement progressif sur deux répliques, rollback automatique, pod sans privilège) et
+   tient le registre du modèle en production ; un service de prédiction qui revérifie l'empreinte du
+   modèle au démarrage, et une API FastAPI qui pilote le pipeline.
+7. Une CI/CD (GitHub Actions) qui teste chaque modification (192 tests Python, plus les tests du
+   frontend) et **déclenche le pipeline** : phase 1 sur les machines de GitHub à chaque fusion, et
+   pipeline complet jusqu'au déploiement sur le PC de démonstration.
 
 ### 1.4 Organisation du rapport
 
@@ -116,8 +128,24 @@ partagé typé** que chaque nœud complète, et des **arêtes conditionnelles** 
 suivante selon cet état. Nous l'utilisons pour router le pipeline après chaque agent : continuer,
 s'arrêter sur échec, ou attendre l'approbation.
 
-> 🟡 **À compléter par le membre 2** : comparaison LangGraph / Airflow / Kubeflow, et pourquoi
-> LangGraph a été retenu.
+| | Airflow | Kubeflow Pipelines | LangGraph |
+|---|---|---|---|
+| Nature | Planificateur de tâches (DAG), avec serveur, base et interface | Pipelines dont chaque étape est un conteneur sur Kubernetes | Bibliothèque Python : graphe d'étapes autour d'un état partagé |
+| Passage de données entre étapes | Petits messages (XCom) ; les données vont dans un stockage externe | Fichiers et paramètres entre conteneurs | État typé en mémoire, complété par chaque nœud |
+| Branchement selon le résultat | Possible (opérateurs de branchement) | Possible (conditions) | Au cœur du modèle : arêtes conditionnelles lues dans l'état |
+| Infrastructure requise | Lourde (ordonnanceur, base, workers) | Lourde (cluster Kubernetes dès le début) | Aucune : s'exécute dans le processus Python |
+| Points forts | Planification, reprises, supervision de nombreux pipelines | Passage à l'échelle, isolation des étapes | Légèreté, routage expressif, adapté aux agents |
+
+Nous avons retenu LangGraph pour trois raisons. Notre pipeline est **dirigé par des décisions** :
+après chaque agent, il faut choisir entre continuer, s'arrêter et notifier, ou attendre un humain ;
+les arêtes conditionnelles sur un état typé expriment ce routage directement. Ensuite, l'état partagé
+sert de **contrat** entre les trois membres (`docs/contracts/pipeline_state.md`) : chaque agent ne
+renvoie que les champs qu'il modifie. Enfin, LangGraph ne demande aucune infrastructure, ce qui
+convient à un projet exécuté sur des PC personnels. En contrepartie, il n'offre ni planification, ni
+reprise automatique, ni exécution distribuée : nous avons découpé le pipeline en deux phases et
+sauvegardé l'état de la phase 1 dans `pipeline_state.json`, pour que la phase 2 puisse reprendre
+après une approbation qui peut prendre des heures. En production, un planificateur comme Airflow
+pourrait déclencher ce graphe à intervalles réguliers.
 
 ### 2.4 Évaluation sur classes déséquilibrées et fuite de données
 
@@ -125,8 +153,8 @@ Avec 11,70 % de classe positive, l'accuracy est trompeuse : prédire « non » p
 88,3 %. Saito et Rehmsmeier [7] montrent que la courbe précision-rappel est plus informative que la
 courbe ROC dans ce cas. Nous sélectionnons donc les modèles par la PR-AUC (précision moyenne).
 Kaufman et al. [8] définissent la fuite de données (*leakage*) : utiliser une information qui ne
-serait pas disponible au moment de la prédiction. Moro et al. [1], auteurs du jeu de données,
-signalent que `duration` (durée de l'appel) n'est connue qu'après l'appel. Cette variable doit donc
+serait pas disponible au moment de la prédiction. La description du jeu de données par ses auteurs [1]
+signale que `duration` (durée de l'appel) n'est connue qu'après l'appel. Cette variable doit donc
 être retirée pour un modèle réaliste.
 
 ### 2.5 Équité algorithmique
@@ -163,6 +191,52 @@ données, la régression et l'équité.
 
 ## 3. Architecture et méthodologie
 
+### 3.0 Cas d'utilisation
+
+**Contexte.** Une banque prépare une campagne d'appels pour proposer des dépôts à terme. Un modèle
+classe les clients selon leur probabilité de souscrire, afin d'appeler d'abord les plus prometteurs.
+Comme ce modèle décide qui est contacté, il doit être performant, sans fuite de données et équitable,
+et un responsable humain doit le valider avant toute mise en service.
+
+**Acteurs.** Le *data scientist* fournit un nouveau fichier clients et lance le pipeline ; le
+*responsable de validation* (risque, conformité) approuve ou rejette le modèle ; les cinq agents font
+le travail technique ; l'*application de campagne* interroge le modèle déployé (`POST /predict`).
+
+**Scénario nominal.**
+1. Le data scientist dépose le fichier dans MinIO (`datasets/incoming/`) et déclenche la phase 1
+   depuis GitHub Actions (ou en ligne de commande, ou par `POST /api/pipeline`). Une fusion dans
+   `main` déclenche aussi le pipeline.
+2. L'Agent Data valide le fichier, calcule son SHA-256, retire `duration`, découpe train/test et
+   range tout dans MinIO.
+3. L'Agent Training compare quatre modèles, garde le meilleur selon la PR-AUC et l'enregistre dans
+   MLflow et MinIO avec son empreinte.
+4. L'Agent QA mesure performances, fuite, équité et robustesse, et compare le nouveau modèle au
+   modèle en production sur le même jeu de test ; le Quality Gate rend PASS ou FAIL d'après des
+   règles déclarées dans `config/quality_gate.yaml`.
+5. Sur PASS, le pipeline s'arrête et attend une décision humaine.
+6. Le responsable consulte chaque règle dans l'interface et approuve ce modèle précis (son SHA-256).
+7. L'Agent Release revérifie Gate, approbation et empreinte, construit l'image, la pousse dans le
+   registre et la déploie progressivement sur Kubernetes ; le modèle devient la référence du registre.
+8. L'application de campagne obtient, pour chaque client, une probabilité de souscription.
+
+**Scénarios alternatifs.**
+
+| Situation | Réaction du système |
+|---|---|
+| Fichier absent ou invalide | L'Agent Data échoue : arrêt, notification `failure.json` |
+| Fichier modifié entre deux étapes | L'Agent Training constate que l'empreinte ne correspond plus : arrêt |
+| Modèle insuffisant ou inéquitable (notre cas réel) | Gate FAIL : approbation impossible, aucun déploiement |
+| Rejet par le responsable | Arrêt ; décision définitive pour ce run |
+| Modèle remplacé après approbation | L'Agent Release recalcule l'empreinte et refuse |
+| Nouveau modèle moins bon que celui en production | Règle `no_regression` : Gate FAIL |
+| Nouvelle version qui ne démarre pas sur Kubernetes | Rollback automatique vers la version précédente, arrêt, notification |
+| MinIO ou Kubernetes indisponible | L'agent concerné échoue proprement : arrêt, notification |
+
+Les agents ne sont pas des modèles de langage : ce sont des programmes à responsabilité unique, aux
+droits limités, qui vérifient ce qu'ils reçoivent. LangGraph décide de la suite selon l'état partagé :
+continuer, attendre l'humain, ou s'arrêter et notifier. Les décisions sont donc reproductibles et
+vérifiables.
+
 ### 3.1 Vue d'ensemble
 
 ```
@@ -186,9 +260,9 @@ Le contrat qui fixe ces champs est décrit dans `docs/contracts/pipeline_state.m
 |---|---|---|---|---|
 | Data | Membre 1 | Fichier brut | `datasets/raw/<sha>/`, `datasets/processed/<sha>/` | — |
 | Training | Membre 1 | Données préparées | `models/<run_id>/`, MLflow | — |
-| QA + Quality Gate | Membre 3 | Modèle, `test.csv` | `reports/<pipeline_run_id>/` | Rendre PASS/FAIL |
+| QA + Quality Gate | Membre 3 | Modèle, `test.csv`, modèle en production | `reports/<pipeline_run_id>/` | Rendre PASS/FAIL |
 | Approbation | Humain, via l'interface | Rapport QA, décision du Gate | `approval.json` | Approuver ou rejeter |
-| Release | Membre 2 | Modèle approuvé | Image Docker, déploiement | Toucher à Kubernetes |
+| Release | Membre 2 (déploiement : membre 1, D16) | Modèle approuvé, depuis MinIO | Image (registre), déploiement Kubernetes, `models/production.json` | Toucher à Kubernetes |
 
 ### 3.2 Données (Agent Data)
 
@@ -238,16 +312,18 @@ convient aux classes déséquilibrées [7]. Le jeu de test n'est utilisé **qu'u
 l'évaluation finale.
 
 **Traçabilité.** Chaque entraînement crée un run MLflow parent, avec un run enfant par candidat. Il
-produit `model.joblib` et `training_result.json`, qui contient l'identifiant du run, l'empreinte du
-modèle, celles du jeu de données, du train et du test, les hyperparamètres et les métriques. Avant
+produit `model.joblib` et `training_result.json`, la fiche du modèle dans le registre : identifiant
+du run, empreinte du modèle, celles du jeu de données, du train et du test, hyperparamètres,
+métriques, et sa provenance : **commit Git** du code (`git_commit`, avec `code_modified` si des
+fichiers suivis n'étaient pas commités), **auteur** et date d'entraînement. Avant
 d'entraîner, l'agent recalcule les empreintes de `train.csv` et `test.csv` et refuse de continuer si
 elles diffèrent de `metadata.json`.
 
 ### 3.4 Contrôle qualité, Quality Gate et approbation
 
 L'Agent QA évalue le modèle sur le jeu de test et produit `qa_report.json` : métriques, recherche de
-variables interdites (fuite), comparaison avec le modèle précédent (régression) et équité par
-tranche d'âge et par situation familiale. Le Quality Gate applique ensuite les règles de
+variables interdites (fuite), comparaison avec le modèle en production (régression), équité par
+tranche d'âge et par situation familiale, et robustesse. Le Quality Gate applique ensuite les règles de
 `config/quality_gate.yaml` et rend PASS ou FAIL :
 
 | Règle | Seuil |
@@ -257,13 +333,27 @@ tranche d'âge et par situation familiale. Le Quality Gate applique ensuite les 
 | Rappel | ≥ 0,40 |
 | PR-AUC | ≥ 0,40 |
 | Aucune variable interdite (`duration`) | obligatoire |
-| Pas de régression par rapport au modèle précédent | obligatoire |
+| Pas de régression par rapport au modèle en production (baisse ≤ 0,02 sur F1, précision, rappel, PR-AUC) | obligatoire |
 | Écart de taux de sélection entre tranches d'âge | ≤ 0,30 |
 | Écart de taux de sélection selon la situation familiale | ≤ 0,30 |
 
 Une approbation n'est valable que pour un couple (identifiant du run, empreinte SHA-256 du modèle).
 Avant tout déploiement, l'Agent Release doit recalculer l'empreinte du modèle qu'il s'apprête à
 déployer et vérifier l'approbation.
+
+**Comparaison au modèle en production.** Après chaque déploiement réussi, l'Agent Release écrit
+`models/production.json` : run, empreinte du modèle, image, approbateur, et le modèle remplacé.
+Au run suivant, l'Agent QA recharge ce modèle, revérifie son empreinte (une empreinte différente
+arrête la QA) et l'évalue sur le **même** `test.csv` que le nouveau modèle. Les deux modèles sont
+donc comparés sur les mêmes données, même si le jeu a changé entre-temps. Sans modèle en production
+(premier déploiement) ou si le modèle en production ne peut pas lire les nouvelles données, la
+comparaison est sautée et la raison est écrite dans le rapport.
+
+**Robustesse.** L'Agent QA rejoue le jeu de test après deux perturbations réalistes, avec une graine
+fixe : un bruit gaussien sur les variables numériques (10 % de leur écart-type) et 10 % de valeurs
+catégorielles remplacées par une catégorie jamais vue (erreur de saisie). Il rapporte la baisse de
+F1 et de PR-AUC. C'est pour l'instant une **mesure**, pas une règle du Gate : ajouter une règle
+modifie les critères de promotion et doit être décidé en équipe.
 
 **Règles déclaratives.** Les seuils ne sont pas écrits dans le code mais dans
 `config/quality_gate.yaml`. Changer un seuil ne demande donc pas de modifier le programme, et le
@@ -309,8 +399,8 @@ Le modèle initial ne respectait pas la règle d'équité sur l'âge (section 4.
 cinq corrections, **toutes choisies sur des prédictions hors-pli du jeu d'entraînement** :
 1. un seuil unique, plus haut ou plus bas ;
 2. le retrait de la variable `age` ;
-3. le post-traitement `ThresholdOptimizer` de Fairlearn [10] ;
-4. l'apprentissage sous contrainte `ExponentiatedGradient` de Fairlearn [10] : l'équité est imposée
+3. le post-traitement `ThresholdOptimizer` de Fairlearn [10], qui met en œuvre la méthode de Hardt et al. [9] ;
+4. l'apprentissage sous contrainte `ExponentiatedGradient` de Fairlearn [10], méthode d'Agarwal et al. [16] : l'équité est imposée
    pendant l'entraînement, et la décision finale ne contient aucune règle liée à l'âge ;
 5. un seuil de décision par tranche d'âge (<30, 30-44, 45-59, 60+).
 
@@ -326,17 +416,57 @@ consulter le jeu de test. Cette option est implémentée (`GroupThresholdClassif
 Les artefacts sont stockés dans MinIO (compatible S3), dans trois buckets : `datasets`, `models`,
 `reports`.
 
-> 🟡 **À compléter par le membre 2** : Docker Compose, initialisation des buckets, client MinIO,
-> gestion des identifiants (`.env` jamais versionné), Agent Release (image Docker, manifestes
-> Kubernetes), moindre privilège.
+**Déploiement de MinIO.** Un fichier Docker Compose lance un conteneur compatible MinIO
+(`bank-mlops-minio`) : API sur le port 9000, console web sur le port 9001, données sur un volume
+Docker persistant. `python -m src.storage.init_buckets` crée les trois buckets s'ils n'existent pas.
 
-### 3.7 Intégration continue
+**Organisation des objets.** Chaque artefact est rangé sous un identifiant qui le relie à sa
+provenance :
 
-À chaque pull request vers `main`, GitHub Actions installe les dépendances fixées sur une machine
-Linux neuve, vérifie l'absence de conflit (`pip check`), puis lance les tests Python ainsi que le
-lint, les tests et la compilation du frontend React. Le workflow n'a que le droit de lire le dépôt.
+| Bucket | Chemin | Contenu |
+|---|---|---|
+| `datasets` | `incoming/`, `raw/<sha256>/`, `processed/<sha256>/` | Nouveau fichier déposé ; fichier brut versionné ; `train.csv`, `test.csv`, `metadata.json`, rapport de validation |
+| `models` | `<identifiant MLflow>/`, `production.json` | `model.joblib`, `training_result.json` (empreintes, métriques, commit, auteur) ; fiche du modèle en production |
+| `reports` | `<identifiant du run>/` | `qa_report.json`, `gate_decision.json`, `approval.json` |
+
+**Dépôt d'un nouveau jeu de données.** `python -m src.data.deposit <fichier.csv>` envoie le fichier
+dans `datasets/incoming/`. Le pipeline est alors lancé avec `--raw s3://datasets/incoming/<fichier>.csv` :
+l'Agent Data télécharge le fichier, le valide, calcule son empreinte et le range dans `raw/<sha256>/`.
+Il n'accepte que des CSV de ce dossier, dans ce bucket.
+
+**Client.** `src/storage/minio_client.py` fournit `upload_file`, `download_file` et `object_exists`,
+utilisés par tous les agents. L'Agent Release ne fait pas confiance aux fichiers locaux : il
+retélécharge depuis MinIO le modèle, la décision du Gate et l'approbation avant de recalculer
+l'empreinte.
+
+**Identifiants.** Les identifiants MinIO sont lus dans un fichier `.env`, exclu de Git par le
+`.gitignore` ; seul `.env.example`, sans secret, est versionné. Aucun secret n'apparaît dans le
+dépôt ni dans la CI.
+
+**Moindre privilège.** Le workflow de CI n'a que le droit de lire le dépôt. Seul l'Agent Release
+appelle Docker, minikube et kubectl, et seulement après les trois vérifications (section 4.6). Le pod
+déployé tourne sans privilège. La limite principale est côté MinIO : les agents utilisent encore le
+compte administrateur (section 6).
+
+### 3.7 Intégration et déploiement continus (CI/CD)
+
+Trois workflows GitHub Actions, tous limités à la lecture du dépôt :
+
+| Workflow | Déclenchement | Ce qu'il fait |
+|---|---|---|
+| `ci.yml` | Chaque pull request et fusion vers `main` | Tests Python, `pip check`, lint, tests et compilation du frontend |
+| `pipeline.yml` | Chaque fusion dans `main` qui touche le code, la configuration ou les dépendances ; ou à la demande | Démarre un MinIO jetable (identifiants générés pour le job), télécharge le jeu UCI et vérifie son SHA-256, le **dépose dans MinIO**, puis lance la phase 1 (Data → Training → QA → Gate) ; rapports joints au job |
+| `pipeline-pc-a.yml` | À la demande seulement | Sur le PC de démonstration (runner auto-hébergé) : phase 1, phase 2 (déploiement, refusé sans approbation valide) ou rollback |
+
 Les tests n'ont besoin ni de secret ni de serveur MinIO : ils créent leurs données dans des dossiers
-temporaires et simulent l'envoi vers MinIO.
+temporaires et simulent l'envoi vers MinIO. Un agent en échec fait échouer le job : GitHub le signale
+(croix rouge, e-mail) et `failure.json` est joint aux rapports.
+
+**Pourquoi un runner sur le PC de démonstration.** L'approbation humaine, MinIO et le cluster tournent
+sur ce PC ; les machines de GitHub n'y ont pas accès. Le runner GitHub installé sur ce PC reçoit le
+travail et l'exécute dans le dossier du projet. Il n'est démarré que pendant la démonstration, le
+workflow ne se lance qu'à la main (jamais sur une pull request) et les champs saisis sont validés
+avant usage.
 
 ### 3.8 Protocole de comparaison classique / agentique
 
@@ -472,6 +602,29 @@ plus prudente l'a emporté.
 | Seuil 0,5 | FAIL | Écart de sélection selon l'âge (0,635 > 0,30) ; 8 règles sur 9 respectées |
 | Expérience non retenue : seuils par âge (calcul simulé du Gate) | PASS | Aucune, 9 sur 9 |
 | Pipeline complet LangGraph, run `20261213T140010Z-42638f` (13/12/2026) | **FAIL** | Équité selon l'âge : le pipeline s'arrête, aucune approbation n'est possible |
+| Second fichier UCI `bank.csv` (4 521 clients), run `20261214T134143Z-e25135` | **FAIL** | F1 0,375 ; rappel 0,375 ; PR-AUC 0,359 ; écart de sélection selon l'âge 0,728 |
+| `bank-full.csv` avec comparaison au modèle en production, run `20261214T141232Z-b93e0c` | **FAIL** | Équité selon l'âge seulement ; pas de régression ; mêmes métriques qu'au 13/12 |
+| `bank.csv` déposé dans MinIO, run `20261214T141459Z-6dc22f` | **FAIL** | F1, rappel, PR-AUC, équité selon l'âge, et **régression** du rappel (−0,125) |
+
+**Second fichier.** Pour vérifier que les agents ne dépendent pas d'un fichier précis, le pipeline a
+été lancé sans modification sur `bank.csv`, l'autre fichier de l'archive officielle de l'UCI
+(4 521 clients, soit un échantillon de 10 % de `bank-full.csv` : ce n'est donc pas un jeu
+indépendant). Les trois agents ont fonctionné (0,40 s, 6,48 s, 0,38 s) ; avec dix fois moins de
+données, le meilleur modèle en validation croisée est une forêt aléatoire, plus faible
+(PR-AUC 0,359 en test, 104 « yes » seulement), et le Gate le refuse sur quatre règles, dont
+l'équité selon l'âge (0,728). Le même jour, l'archive téléchargée a confirmé que notre
+`bank-full.csv` est identique au fichier officiel (même SHA-256, `d1513ec6…`).
+
+**Comparaison au modèle en production et robustesse (14/12/2026).** Le modèle en production est
+celui du run simulé déployé (section 4.6). Sur le vrai `test.csv`, le nouveau modèle fait mieux que
+lui (F1 +0,102 ; précision +0,105 ; rappel +0,033 ; PR-AUC +0,140) : pas de régression. Avec
+`bank.csv`, déposé dans MinIO puis lu par l'Agent Data, le nouveau modèle a un rappel inférieur de
+0,125 à celui du modèle en production : la règle `no_regression` le signale. Ces écarts illustrent le
+mécanisme ; le modèle de référence ayant été appris sur des données simulées, ils ne disent rien de la
+qualité d'un modèle bancaire. Robustesse du modèle réel : la PR-AUC baisse de 0,020 avec le bruit
+numérique et de 0,022 avec 10 % de catégories inconnues (F1 : −0,018 et −0,029) ; le modèle est stable
+face à ces perturbations. Le même entraînement donne les mêmes métriques qu'au 13/12 (F1 0,4592),
+et la fiche du modèle indique le commit `27e1174` et l'auteur.
 
 Le modèle réel n'étant jamais approuvable, le chemin « approbation → Release » est démontré par les
 tests automatiques (approbation valide, rejet, absence d'approbation, modèle remplacé après
@@ -517,9 +670,18 @@ on sait toujours quel modèle tourne. Un `.dockerignore` en liste blanche n'y la
 ni données, ni historique Git. Au démarrage, le service recalcule l'empreinte du fichier et refuse de
 démarrer si elle diffère de celle approuvée ; le modèle n'est chargé qu'après ce contrôle.
 
-**Kubernetes.** L'image est construite puis chargée dans minikube (pas de registre), et l'Agent Release
-applique un namespace dédié (`bank-mlops`), un Deployment et un Service, puis attend que le pod soit
-prêt (`kubectl rollout status`). Le pod tourne sans privilège : utilisateur non root, système de
+**Registre et Kubernetes.** L'image est construite, puis poussée dans le registre d'images du cluster
+(add-on `registry` de minikube). La copie locale portant le nom du registre est ensuite retirée : les
+nœuds doivent **tirer** l'image depuis le registre (`imagePullPolicy: Always`). L'Agent Release
+applique un namespace dédié (`bank-mlops`), un Deployment et un Service.
+
+**Déploiement progressif et rollback.** Le Deployment compte deux répliques, remplacées une par une
+(`RollingUpdate`, `maxUnavailable: 0`) : une ancienne réplique n'est arrêtée que lorsqu'une nouvelle
+est prête depuis 5 s. Le service ne s'interrompt donc jamais. Si la nouvelle version n'est pas prête
+en 90 s, l'Agent Release lance `kubectl rollout undo`, attend le retour de l'ancienne version, puis
+échoue : le pipeline s'arrête et notifie, et le registre du modèle en production n'est pas modifié.
+Un rollback manuel (`python -m src.orchestration.run rollback`) rétablit le modèle précédent, dans le
+cluster puis dans le registre ; il est refusé s'il n'existe pas de modèle précédent. Le pod tourne sans privilège : utilisateur non root, système de
 fichiers en lecture seule, aucune capacité Linux, pas de jeton d'accès à l'API Kubernetes, limites CPU
 et mémoire, sonde de disponibilité sur `/health`. `kubectl` vise explicitement le contexte `minikube`.
 
@@ -533,6 +695,16 @@ approuvé par un membre de l'équipe, puis l'Agent Release l'a déployé en 23 s
 avec le déploiement activé, la phase 2 sur le run réel `20261213T140010Z-42638f` répond toujours
 « Aucune approbation pour ce run : déploiement interdit ». Ces chiffres ne disent rien de la vraie
 campagne : ils démontrent la chaîne de déploiement, pas un modèle.
+
+**Déploiement progressif, registre et rollback (14/12/2026, même run approuvé).** Redéployé avec la
+nouvelle configuration, le modèle tourne sur 2 répliques prêtes. Poussée dans le registre, l'image
+`localhost:5000/bank-mlops-serving:6e36c2271f6c` a été tirée par Kubernetes (événement
+`Successfully pulled image`), et les répliques ont été remplacées une à une. Pour tester le rollback,
+nous avons envoyé une version volontairement cassée (même image, empreinte attendue fausse) : le
+service a refusé de démarrer, `rollout status` a échoué au bout de 90 s, et l'Agent Release a rétabli
+la version précédente ; pendant tout l'essai, les deux anciennes répliques ont continué de répondre, et
+`/health` renvoyait ensuite le bon modèle. Le rollback manuel, sans modèle précédent dans le
+registre, a été refusé sans toucher au cluster.
 
 ---
 
@@ -594,8 +766,9 @@ révélé un défaut commun aux deux approches : lorsque MinIO est en panne, le 
   choix entre les deux est peu significatif.
 - **Comparaison.** Mesures sur un seul PC ; tous les essais normaux aboutissent à un FAIL du Gate
   (équité), la phase 2 n'est donc pas incluse dans les temps mesurés.
-- **Sécurité.** Pas d'authentification de l'approbateur dans l'interface ; les agents partagent
-  encore le même compte MinIO.
+- **Stockage.** Tous les agents se connectent à MinIO avec le compte administrateur. Le moindre
+  privilège demanderait un compte par agent, limité à ses buckets (par exemple, l'Agent QA en lecture
+  sur `models` et en écriture sur `reports` seulement).
 
 - **Interface de supervision.** Le nom de l'approbateur est saisi à la main, sans authentification :
   quiconque atteint l'API peut approuver. En production, il faudrait authentifier l'approbateur et
@@ -607,9 +780,22 @@ révélé un défaut commun aux deux approches : lorsque MinIO est en panne, le 
   testées côté API. Les captures et vérifications de l'interface faites sur des runs de démonstration
   portent sur des données simulées.
 - **Quality Gate.** Les seuils sont provisoires. L'équité est jugée sur l'écart de taux de sélection,
-  sans tenir compte des groupes signalés « trop petits ».
+  sans tenir compte des groupes signalés « trop petits ». La robustesse est mesurée mais n'est pas une
+  règle. Le modèle en production est aujourd'hui le modèle simulé : la comparaison sur données réelles
+  démontre le mécanisme, pas un gain réel.
+- **CI/CD.** Sur les machines de GitHub, le pipeline s'arrête après le Gate : il n'y a ni modèle en
+  production, ni approbation, ni cluster. Le déploiement depuis la CI passe par un runner auto-hébergé
+  sur le PC de démonstration : du code venu de GitHub s'y exécute avec les droits de l'utilisateur.
+  Le risque est réduit (déclenchement manuel, runner arrêté hors démonstration), pas supprimé, et le
+  runner exécute le code du dossier du projet, qui doit être à jour sur `main`.
 
-> 🟡 **À compléter par le membre 2** : limites du déploiement.
+- **Déploiement.** Cluster local à un nœud (minikube) : les deux répliques sont sur la même machine.
+  Le registre d'images est interne au cluster, en HTTP et sans authentification ; il n'y a ni HTTPS ni
+  Ingress : le service n'est accessible que par `kubectl port-forward`. Le registre du modèle en
+  production ne garde qu'un niveau d'historique. L'Agent Release utilise les droits de l'utilisateur sur le
+  cluster ; un compte de service limité au namespace `bank-mlops` serait préférable. L'image pèse
+  694 Mo. Le modèle déployé n'est pas surveillé (dérive, latence). Enfin, le déploiement n'a été
+  démontré que sur des données simulées, puisque notre vrai modèle est refusé.
 
 ---
 
@@ -621,12 +807,19 @@ passé un contrôle qualité automatique. Le Quality Gate a joué son rôle : il
 performant mais inéquitable. Parmi les cinq corrections testées sans toucher au jeu de test, seule
 une règle de décision fondée sur l'âge respectait toutes les exigences ; l'équipe a préféré ne pas
 l'adopter et laisser le modèle bloqué. Un pipeline MLOps ne garantit pas qu'un bon modèle existe :
-il garantit qu'un modèle non conforme ne parte pas en production. La comparaison mesurée montre que l'orchestration agentique ne coûte rien
-en temps d'exécution et apporte surtout un arrêt propre et un diagnostic clair en cas d'échec.
+il garantit qu'un modèle non conforme ne parte pas en production. Quand un modèle passe le Gate et qu'un humain l'approuve, la chaîne va jusqu'au bout : l'Agent
+Release l'a poussé dans un registre et déployé progressivement sur Kubernetes, avec retour arrière
+automatique, comme nous l'avons montré sur des données simulées ; le tout se déclenche depuis la
+CI/CD. La comparaison
+mesurée montre que l'orchestration agentique ne coûte rien en temps d'exécution et apporte surtout
+un arrêt propre et un diagnostic clair en cas d'échec.
 
 **Perspectives :**
 - trouver un modèle qui respecte à la fois les règles de performance et d'équité ;
-- un compte MinIO par agent, et l'authentification de l'approbateur ;
+- un compte MinIO par agent, un compte de service Kubernetes limité pour l'Agent Release, et
+  l'authentification de l'approbateur ;
+- un registre d'images authentifié, HTTPS, et un cluster à plusieurs nœuds ;
+- faire de la robustesse une règle du Quality Gate, avec un seuil décidé en équipe ;
 - vérifier MinIO au démarrage du pipeline ;
 - surveiller le modèle en production (dérive des données, stabilité de l'équité) ;
 - remplacer le découpage aléatoire par un découpage chronologique.
@@ -635,42 +828,67 @@ en temps d'exécution et apporte surtout un arrêt propre et un diagnostic clair
 
 ## 8. Reproduire les résultats
 
+Les instructions complètes sont dans le `README.md`. L'essentiel, sous Windows (PowerShell) :
+
 ```powershell
-python -m pip install -r requirements.txt
-python -m pytest -q
-python -m src.data.data_preparation                       # Agent Data (jeu brut dans data/raw/)
-python -m src.models.train --data-dir artifacts/data/<sha256>
-docker compose up -d ; python -m src.storage.init_buckets  # MinIO
-python -m src.comparison.benchmark --repeats 5             # comparaison classique / agentique
-python -m src.reporting.figures --data-dir artifacts/data/<sha256>   # figures du rapport
+python -m pip install -r requirements.txt ; python -m pytest -q          # 192 tests
+docker compose up -d ; python -m src.storage.init_buckets                # MinIO + buckets
+python -m src.orchestration.run pipeline                                 # phase 1 (bank-full.csv)
+python -m src.data.deposit data/raw/bank.csv                             # dépôt dans MinIO
+python -m src.orchestration.run pipeline --raw s3://datasets/incoming/bank.csv
+python -m src.orchestration.run release --run-id <run_id>                # phase 2
+python -m src.data.simulated_dataset                                     # données simulées
+python -m src.orchestration.run pipeline --raw data/raw/simulated_bank.csv
+minikube addons enable registry                                          # registre d'images
+$env:RELEASE_TARGET = "minikube" ; python -m src.orchestration.run release --run-id <run approuvé>
+python -m src.orchestration.run rollback                                 # retour arrière
+python -m src.comparison.benchmark --repeats 5                           # classique / agentique
+python -m src.reporting.figures --data-dir artifacts/data/<sha256>       # figures
 ```
+
+Le jeu de données s'obtient sur l'UCI Machine Learning Repository [1] : fichier `bank-full.csv`
+de l'archive « Bank Marketing » (SHA-256 commençant par `d1513ec6`).
 
 ---
 
-## 9. Références (à vérifier avant la remise)
+## 9. Références
 
 1. S. Moro, P. Cortez, P. Rita. *A data-driven approach to predict the success of bank
-   telemarketing.* Decision Support Systems, 62, 22-31, 2014. Jeu de données : UCI Machine Learning
-   Repository, « Bank Marketing ».
-2. D. Sculley et al. *Hidden Technical Debt in Machine Learning Systems.* NeurIPS, 2015.
+   telemarketing.* Decision Support Systems, 62, 22-31, 2014. Jeu de données : S. Moro, P. Rita,
+   P. Cortez, « Bank Marketing », UCI Machine Learning Repository, 2014, doi:10.24432/C5K306
+   (nous utilisons le fichier `bank-full.csv`, version à 17 attributs).
+2. D. Sculley, G. Holt, D. Golovin, E. Davydov, T. Phillips, D. Ebner, V. Chaudhary, M. Young,
+   J.-F. Crespo, D. Dennison. *Hidden Technical Debt in Machine Learning Systems.* Advances in Neural
+   Information Processing Systems 28 (NeurIPS), 2503-2511, 2015.
 3. D. Kreuzberger, N. Kühl, S. Hirschl. *Machine Learning Operations (MLOps): Overview, Definition,
-   and Architecture.* IEEE Access, 2023.
+   and Architecture.* IEEE Access, 11, 31866-31879, 2023.
 4. E. Breck, S. Cai, E. Nielsen, M. Salib, D. Sculley. *The ML Test Score: A Rubric for ML
-   Production Readiness and Technical Debt Reduction.* IEEE Big Data, 2017.
-5. MLflow, documentation officielle (mlflow.org).
-6. LangGraph, documentation officielle (LangChain).
+   Production Readiness and Technical Debt Reduction.* IEEE International Conference on Big Data,
+   1123-1132, 2017.
+5. MLflow. Documentation officielle, https://mlflow.org/docs/latest/ (version utilisée : 2.17.2),
+   consultée en décembre 2026.
+6. LangChain. LangGraph, documentation officielle, https://langchain-ai.github.io/langgraph/
+   (version utilisée : 1.3.2), consultée en décembre 2026.
 7. T. Saito, M. Rehmsmeier. *The Precision-Recall Plot Is More Informative than the ROC Plot When
-   Evaluating Binary Classifiers on Imbalanced Datasets.* PLOS ONE, 2015.
+   Evaluating Binary Classifiers on Imbalanced Datasets.* PLOS ONE, 10(3), e0118432, 2015.
 8. S. Kaufman, S. Rosset, C. Perlich, O. Stitelman. *Leakage in Data Mining: Formulation, Detection,
-   and Avoidance.* ACM Transactions on Knowledge Discovery from Data, 2012.
-9. M. Hardt, E. Price, N. Srebro. *Equality of Opportunity in Supervised Learning.* NeurIPS, 2016.
-10. S. Bird et al. *Fairlearn: A toolkit for assessing and improving fairness in AI.* Microsoft,
-    rapport technique MSR-TR-2020-32, 2020.
-11. F. Pedregosa et al. *Scikit-learn: Machine Learning in Python.* JMLR, 12, 2825-2830, 2011.
+   and Avoidance.* ACM Transactions on Knowledge Discovery from Data, 6(4), article 15, 2012.
+9. M. Hardt, E. Price, N. Srebro. *Equality of Opportunity in Supervised Learning.* Advances in
+   Neural Information Processing Systems 29 (NeurIPS), 3315-3323, 2016.
+10. S. Bird, M. Dudík, R. Edgar, B. Horn, R. Lutz, V. Milan, M. Sameki, H. Wallach, K. Walker.
+    *Fairlearn: A toolkit for assessing and improving fairness in AI.* Microsoft, rapport technique
+    MSR-TR-2020-32, 2020.
+11. F. Pedregosa et al. *Scikit-learn: Machine Learning in Python.* Journal of Machine Learning
+    Research, 12, 2825-2830, 2011.
 12. B. Green. *The flaws of policies requiring human oversight of government algorithms.* Computer
-    Law & Security Review, 45, 2022.
+    Law & Security Review, 45, 105681, 2022.
 13. R. Parasuraman, D. Manzey. *Complacency and Bias in Human Use of Automation: An Attentional
     Integration.* Human Factors, 52(3), 381-410, 2010.
-14. Union européenne. Règlement (UE) 2024/1689 sur l'intelligence artificielle, article 14 « Contrôle
-    humain », 2024.
-15. J. Humble, D. Farley. *Continuous Delivery.* Addison-Wesley, 2010.
+14. Règlement (UE) 2024/1689 du Parlement européen et du Conseil du 13 juin 2024 établissant des
+    règles harmonisées concernant l'intelligence artificielle, article 14 « Contrôle humain ».
+    Journal officiel de l'Union européenne, L, 12 juillet 2024.
+15. J. Humble, D. Farley. *Continuous Delivery: Reliable Software Releases through Build, Test, and
+    Deployment Automation.* Addison-Wesley, 2010.
+16. A. Agarwal, A. Beygelzimer, M. Dudík, J. Langford, H. Wallach. *A Reductions Approach to Fair
+    Classification.* Proceedings of the 35th International Conference on Machine Learning (ICML),
+    PMLR 80, 60-69, 2018.

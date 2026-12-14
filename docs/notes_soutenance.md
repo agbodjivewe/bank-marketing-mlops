@@ -8,6 +8,46 @@ Fiche de révision. Les étapes et les preuves détaillées sont dans `compte_re
 > empreinte SHA-256, nettoyé, puis séparé en train et test. Ensuite, je compare plusieurs modèles
 > pour prédire quels clients souscriront à un dépôt à terme, **avant** de les appeler.
 
+## 1 bis. Le cas d'utilisation en 1 minute
+
+> Une banque veut appeler en priorité les clients qui ont des chances de souscrire. Le data
+> scientist dépose un fichier et lance le pipeline. L'Agent Data le valide et l'identifie par son
+> SHA-256, l'Agent Training choisit le meilleur modèle, l'Agent QA et le Gate vérifient performances,
+> fuite et équité. Si c'est PASS, un responsable humain approuve **ce modèle précis**, puis l'Agent
+> Release revérifie tout et le déploie sur Kubernetes. À la moindre anomalie (fichier invalide,
+> modèle inéquitable, approbation absente, modèle remplacé, panne), le pipeline s'arrête et notifie.
+
+- **Acteurs** : data scientist, responsable de validation, 5 agents, application de campagne.
+- **« Où est l'intelligence des agents ? »** → dans les vérifications et le routage, pas dans un LLM :
+  chaque agent a un seul rôle, des droits limités, et contrôle ce qu'il reçoit ; LangGraph choisit
+  la suite (continuer, attendre l'humain, arrêter). Décisions reproductibles et vérifiables.
+- **Test sur un second fichier** : `bank.csv` (UCI, 4 521 clients, échantillon de `bank-full`) passe
+  dans les agents sans modification ; Gate FAIL (PR-AUC 0,359, écart âge 0,728). L'archive officielle
+  confirme que notre `bank-full.csv` est l'original (SHA-256 `d1513ec6…`).
+
+## 1 ter. Ce que le sujet demande, point par point (si le professeur suit le PDF)
+
+| Le PDF demande | Où c'est chez nous |
+|---|---|
+| Jeu de données déposé dans MinIO | `python -m src.data.deposit` → `datasets/incoming/` ; l'Agent Data lit `s3://datasets/incoming/…` |
+| Data : manquants, doublons, anomalies, hash | Agent Data, SHA-256, `datasets/raw/<sha>/` |
+| Training : graines fixées, dépendances figées, MLflow | `random_state=42`, `requirements.txt`, MLflow |
+| QA : comparaison au modèle en production, robustesse, équité | `models/production.json` évalué sur le même test ; bruit + catégories inconnues ; Fairlearn |
+| Quality Gate déclaratif | `config/quality_gate.yaml` |
+| Échec d'un agent → arrêt + notification | `failure.json`, job GitHub en échec |
+| Pipeline déclenché par la CI/CD | `pipeline.yml` (chaque fusion) ; `pipeline-pc-a.yml` (jusqu'au déploiement) |
+| Registre de modèles : dataset, code, métriques, auteur | `training_result.json` : SHA-256 des données, `git_commit`, métriques, `author` |
+| IHM + bouton d'approbation | Interface React |
+| Release : build, push, Kubernetes, progressif, rollback, rapport | Image → registre `localhost:5000` → 2 répliques remplacées une à une → `rollout undo` automatique ; trace + `production.json` |
+| Seul Release touche le cluster, après approbation | Contrôle d'approbation + SHA-256, test « modèle rejeté jamais déployé » |
+| Comparaison agentique / classique | Section 5 du rapport |
+
+À dire si on me demande « avez-vous tout fait ? » : « Oui, et chaque point a été vérifié sur le vrai
+cluster le 14/12 : un rollback réel avec une version volontairement cassée, et une régression réelle
+détectée sur `bank.csv`. Deux points restent partiels et sont écrits dans les limites : la robustesse
+est mesurée mais n'est pas une règle du Gate, et le déploiement depuis la CI passe par un runner sur
+notre PC. »
+
 ## 2. Chiffres à connaître
 
 | Élément | Valeur |
