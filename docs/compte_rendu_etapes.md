@@ -454,6 +454,18 @@ Modifications apportées au contrat après discussion :
 | Tests | 195 passent (+1 : mode compact) |
 | Statut | ✅ — chaque membre relit sa fiche et corrige ce qui ne correspond pas à son souvenir |
 
+#### Étape A-25 — Retrait des documents écrits de GitHub (D19)
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/retrait-documents` |
+| Fichiers retirés de l'index Git (conservés sur le PC A) | `docs/rapport/` (rapport.md + 8 figures), `docs/soutenance/` (3 fiches), `docs/notes_soutenance.md`, `docs/soutenance_equipe.md` |
+| Modifications | `.gitignore` (nouvelle section D19) ; README sans lien vers le rapport ; test du PDF du rapport ignoré si le fichier est absent |
+| Attention | Après le `git pull`, Git **supprime** ces fichiers sur les autres PC : M2 et M3 doivent les copier ailleurs avant de tirer, ou les recevoir hors de Git |
+| Limite | Les anciennes versions restent visibles dans l'historique public |
+| Statut | ✅ |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -641,7 +653,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D16 | 14/12/2026 | Le déploiement Docker/Kubernetes, non commencé, est repris par M1 sur le PC A ; M2 garde ses sections du rapport et présentera le déploiement à la soutenance. M2 et M3 étant indisponibles, les PR sont fusionnées par M1 dès que la CI est verte, avec relecture par les pairs après fusion | Attendre M2 ; supprimer le déploiement du périmètre | Passation écrite de M2 (état d'avancement du 14/12, « à reprendre ») ; le déploiement est exigé par le sujet ; rendu imminent. Les PR restent obligatoires (pas de push sur `main`) | M1, sur passation de M2 |
 | D17 | 14/12/2026 | Mise en conformité avec le PDF (A-20) réalisée par M1, y compris dans les domaines de M2 (Release, CI/CD) et M3 (QA). La robustesse est **mesurée** mais n'est **pas** une règle du Gate ; aucun seuil existant n'est modifié. Le déploiement depuis la CI passe par un runner auto-hébergé sur PC A, déclenché à la main | Laisser ces points en « limites » ; ajouter une règle de robustesse ; tout exécuter sur les machines de GitHub | Le PDF les exige (livrables : « pipeline déclenché par la CI/CD », comparaison au modèle en production, rollback, push registre). Modifier les critères du Gate demande l'accord de l'équipe. GitHub n'a pas accès au cluster ni à l'approbation de PC A | M1 ; à valider par M2 et M3 |
 | D18 | 14/12/2026 | Dépôt GitHub rendu **public**, sous licence MIT | Rester privé | Historique vérifié : aucun secret (seul `.env.example` factice), aucune donnée ni modèle. Accord de M2 et M3, dont les adresses e-mail figurent dans les anciens commits (non réécrits : pas de `push --force`). Workflows de forks soumis à approbation (runner auto-hébergé) | Équipe |
-| D19 | | | | | |
+| D19 | 14/12/2026 | Documents écrits du rendu retirés de GitHub : `docs/rapport/` (rapport et figures), `docs/soutenance/`, `notes_soutenance.md`, `soutenance_equipe.md`. Ignorés par Git, gardés sur les PC | Repasser le dépôt en privé ; réécrire l'historique | Demande de M1. **Limite assumée** : les versions déjà poussées restent lisibles dans l'historique public (anciens commits, PR fermées) ; pas de réécriture ni de `push --force`. Le rapport circule hors de Git entre les membres. Le test du PDF sur le vrai rapport est ignoré quand le fichier est absent (CI) | M1 |
+| D20 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -685,7 +698,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #21 | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ✅ | 14/12/2026 (squash, `fb6e492`) |
 | #22 | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ✅ | 14/12/2026 (squash, `2986aca`) |
 | #23 | `docs/runner-test` → `main` | Premier pipeline lancé depuis GitHub sur PC A via le runner auto-hébergé (A-22) ; rapport final en PDF (A-23) | | ✅ | 14/12/2026 (squash, `4cc21bc`) |
-| #24 | `docs/fiches-individuelles` → `main` | Fiches individuelles de soutenance, option `--compact` du générateur PDF (A-24) | | ☐ | |
+| #24 | `docs/fiches-individuelles` → `main` | Fiches individuelles de soutenance, option `--compact` du générateur PDF (A-24) | | ✅ | 14/12/2026 (squash, `d0f18e7`) |
+| #__ | `docs/retrait-documents` → `main` | Documents écrits retirés de GitHub (D19, A-25) | | ☐ | |
 
 ---
 
