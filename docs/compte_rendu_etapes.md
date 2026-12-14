@@ -685,7 +685,7 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #21 | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ✅ | 14/12/2026 (squash, `fb6e492`) |
 | #22 | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ✅ | 14/12/2026 (squash, `2986aca`) |
 | #23 | `docs/runner-test` → `main` | Premier pipeline lancé depuis GitHub sur PC A via le runner auto-hébergé (A-22) ; rapport final en PDF (A-23) | | ✅ | 14/12/2026 (squash, `4cc21bc`) |
-| #__ | `docs/fiches-individuelles` → `main` | Fiches individuelles de soutenance, option `--compact` du générateur PDF (A-24) | | ☐ | |
+| #24 | `docs/fiches-individuelles` → `main` | Fiches individuelles de soutenance, option `--compact` du générateur PDF (A-24) | | ☐ | |
 
 ---
 
