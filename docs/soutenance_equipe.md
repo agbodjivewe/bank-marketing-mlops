@@ -32,7 +32,7 @@ garantit qu'un modèle non conforme ne part pas en production. »
 | Déploiement | Run simulé `20261214T131359Z-271d7a` : Gate PASS, approuvé, déployé sur minikube (registre, 2 répliques, rollback automatique testé) |
 | Modèle en production | Comparé à chaque nouveau modèle sur le même test : run réel `20261214T141232Z-b93e0c` → pas de régression ; `bank.csv` → régression du rappel (−0,125) détectée |
 | Robustesse (modèle réel) | PR-AUC −0,020 (bruit numérique) et −0,022 (10 % de catégories inconnues) : stable |
-| Tests | 192 tests Python + tests du frontend ; CI/CD GitHub Actions qui lance aussi le pipeline |
+| Tests | 194 tests Python + tests du frontend ; CI/CD GitHub Actions qui lance aussi le pipeline |
 
 ---
 

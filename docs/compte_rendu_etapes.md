@@ -417,6 +417,31 @@ Modifications apportées au contrat après discussion :
 | Non vérifié d'ici | Contenu de la trace (journal réservé aux comptes connectés) : décision attendue Gate FAIL (équité selon l'âge), à lire dans le résumé du job |
 | Statut | ✅ |
 
+#### Étape A-22 — Runner auto-hébergé sur PC A : pipeline lancé depuis GitHub
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/runner-test` |
+| Installation | Runner GitHub v2.338.2 dans `C:\actions-runner` (hors du projet), archive vérifiée par SHA-256 ; nom `AGBODJIVE_AWJ`, étiquettes `self-hosted, Windows, X64, bank-mlops` ; **pas de service Windows** (lancé à la main par `run.cmd`, arrêté après usage). Variable de dépôt `BANK_MLOPS_HOME` = dossier du projet. Workflows de forks soumis à approbation |
+| Test | Actions → « Pipeline sur PC A (déploiement) », phase `pipeline`, dataset par défaut, sur `main` `2986aca` : run GitHub `49319300122` **succès** ; job exécuté en 28 s sur PC A |
+| Run produit | `20261214T151552Z-849cad` : Data 0,83 s, Training 12,38 s, QA 0,61 s ; comparé au modèle en production `6e36c227…` → pas de régression ; robustesse PR-AUC −0,020 / −0,022 ; Gate **FAIL** (équité selon l'âge), F1 0,4592 (identique aux runs précédents) |
+| Traçabilité | Fiche du modèle : `git_commit` `2986aca`, **`code_modified: false`**, auteur `agbodjivewe` (`GITHUB_ACTOR`) : le code exécuté est exactement celui du commit déclencheur |
+| Reste à tester par la CI | Phase `release` (sur un nouveau run simulé approuvé) et `rollback`, pendant la répétition |
+| Statut | ✅ |
+
+#### Étape A-23 — Rapport final en PDF
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/runner-test` |
+| En-tête | Université Mundiapolis — Cloud & IA ; Pr. Mohammed AMEKSA (orthographe du sujet) ; M1 Wilfried AGBODJIVE, M2 Freddy ADZABA, M3 Mouhamed DIAGNE |
+| Figures | Renumérotées dans l'ordre d'apparition (1 à 8) ; « Fig. N » retiré des titres dessinés dans les images (sinon contradiction avec la légende). Fig. 4 à 6 régénérées par `src.reporting.figures` : valeurs identiques (PR-AUC CV 0,117 / 0,3985 / 0,4418 / 0,4447 ; 60+ : 77,4 % → 34,4 % ; précision 0,3584, rappel 0,6389) |
+| PDF | `python -m src.reporting.report_pdf` : Markdown → HTML A4 (page de titre, une section par page, numéros de page) → Microsoft Edge sans fenêtre ; 30 pages, relues page par page en image. Fichier `docs/rapport/rapport.pdf` non versionné (`*.pdf` dans `.gitignore`) |
+| Tests | 194 passent (+2 : mise en page du PDF) |
+| Statut | ✅ |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -646,7 +671,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #19 | `docs/readme` → `main` | README réécrit pour tout le pipeline ; PR #15 à #18 notées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `27e1174`) |
 | #20 | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | À relire par M2 et M3 (D17) | ✅ | 14/12/2026 (squash, `a0ed211`) |
 | #21 | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ✅ | 14/12/2026 (squash, `fb6e492`) |
-| #__ | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ☐ | |
+| #22 | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ✅ | 14/12/2026 (squash, `2986aca`) |
+| #__ | `docs/runner-test` → `main` | Premier pipeline lancé depuis GitHub sur PC A via le runner auto-hébergé (A-22) ; rapport final en PDF (A-23) | | ☐ | |
 
 ---
 
