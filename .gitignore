@@ -6,11 +6,8 @@ __pycache__/
 venv/
 #
 *.pdf
-# Documents écrits du rendu (décision D19) : gardés sur les PC, jamais poussés sur GitHub
-docs/rapport/
-docs/soutenance/
-docs/notes_soutenance.md
-docs/soutenance_equipe.md
+# Documentation de l'équipe (décisions D19, D20) : gardée sur les PC, jamais poussée sur GitHub
+docs/
 
 # Secrets et configuration locale
 .env

@@ -1,7 +1,7 @@
 """Agent QA : assemble métriques, fuite, régression, équité et robustesse en un rapport.
 
 Contrat : le dictionnaire renvoyé correspond à qa_report.json
-de docs/contracts/qa_report.md (version 1.0).
+du contrat n°1 qa_report (version 1.0, document d'équipe).
 L'agent MESURE ; la décision PASS/FAIL appartient au Quality Gate.
 """
 import hashlib

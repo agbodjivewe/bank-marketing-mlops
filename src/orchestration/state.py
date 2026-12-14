@@ -1,4 +1,4 @@
-"""État partagé entre les agents du pipeline (contrat n°2 : docs/contracts/pipeline_state.md).
+"""État partagé entre les agents du pipeline (contrat n°2 pipeline_state, document d'équipe).
 
 Règles :
 - un nœud renvoie seulement les champs qu'il modifie ;

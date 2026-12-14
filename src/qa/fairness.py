@@ -1,7 +1,7 @@
 """Analyse d'équité pour l'Agent QA.
 
 Contrat : le dictionnaire renvoyé correspond au bloc "fairness"
-de docs/contracts/qa_report.md (version 1.0).
+du contrat n°1 qa_report (version 1.0, document d'équipe).
 """
 import numpy as np
 import pandas as pd
