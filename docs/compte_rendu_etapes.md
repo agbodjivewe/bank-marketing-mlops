@@ -351,6 +351,60 @@ Modifications apportées au contrat après discussion :
 | Tests | +11 (`tests/test_deploy.py`, `tests/test_simulated_dataset.py`, 3 dans `tests/test_orchestration.py`, dont « modèle rejeté jamais déployé » et « échec de kubectl → arrêt + notification »). Suite complète : 169 passed |
 | Statut | ✅ |
 
+#### Étape A-17 — README et vérification des références du rapport
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/readme` |
+| README | Réécrit pour tout le projet : résultat principal (Gate FAIL, D15), architecture, installation, `.env`, MinIO, phases 1 et 2, déploiement, données simulées, API, tests, CI, structure, limites. Partie interface du membre 3 conservée |
+| Références | Les 15 références sont réelles et bien attribuées ; chacune est citée dans le texte. Complétées : auteurs, volumes, pages, DOI du jeu UCI, URL et versions des documentations MLflow et LangGraph. Ajout de [16] Agarwal et al. (ICML 2018), origine d'`ExponentiatedGradient` ; `ThresholdOptimizer` rattaché à Hardt et al. [9]. La remarque sur `duration` est attribuée à la description du jeu de données (UCI), pas à l'article de 2014 |
+| Statut | ✅ |
+
+#### Étape A-18 — Test des agents sur un second fichier UCI ; cas d'utilisation
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Source | Archive officielle UCI (`archive.ics.uci.edu/static/public/222/bank+marketing.zip`), téléchargée et extraite hors du dépôt. Contient `bank-full.csv` (SHA-256 `d1513ec6…`, **identique au nôtre**), `bank.csv`, `bank-additional*.csv` |
+| Fichier testé | `bank.csv` : 4 521 clients, même schéma (échantillon de 10 % de `bank-full.csv`, donc pas indépendant), SHA-256 `dc8d576e…`. Validation : 0 erreur bloquante, avertissements `unknown` (job 38, education 187, contact 1 324, poutcome 3 705) |
+| Run | `python -m src.orchestration.run pipeline --raw data/raw/bank.csv` → `20261214T134143Z-e25135` : Data 0,40 s, Training 6,48 s (meilleur : random_forest, PR-AUC CV 0,371), QA 0,38 s. Train 3 616 / test 905 (104 « yes ») |
+| Gate | **FAIL** : F1 0,375 ; précision 0,375 (OK) ; rappel 0,375 ; PR-AUC 0,359 ; écart de sélection âge 0,728 ; marital 0,077 (OK) ; fuite et régression OK |
+| Format différent | `bank-additional-full.csv` (41 188 lignes, 21 colonnes) : Agent Data **ÉCHEC** en 0,12 s, « Colonnes obligatoires manquantes : ['balance', 'day'] » → arrêt + `failure.json`, code de sortie 1 (run d'essai rangé dans `artifacts/_archive/`) |
+| Conclusion | Les agents fonctionnent sans modification sur un autre fichier du même format ; avec 10 fois moins de données, le modèle est plus faible et le Gate le refuse |
+| Documents | Rapport : section 3.0 « Cas d'utilisation » et paragraphe « Second fichier » en 4.5 ; notes : section 1 bis |
+| Statut | ✅ |
+
+#### Étape A-19 — Rapport final et préparation de la soutenance
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/report-final`, puis `feature/cahier-des-charges` (même PR que A-20) |
+| Rapport | Plus de 🟡 : 2.3 (tableau Airflow / Kubeflow / LangGraph et raisons du choix), 3.6 (MinIO, organisation des objets, identifiants, moindre privilège), limites du stockage et du déploiement, résumé et contributions à jour (déploiement, médianes 9,38 / 9,42 s), conclusion et perspectives, section 8 « Reproduire ». Bloc « brouillon » retiré. Restent à remplir par l'équipe : noms, établissement, enseignant |
+| Soutenance | `docs/soutenance_equipe.md` : fil rouge, chiffres communs, répartition de la parole, une fiche par membre (questions probables et réponses), questions transverses, faiblesses à assumer, liens des jeux UCI, check-list |
+| Point à signaler à M2 | Ses sections du rapport (2.3, 3.6, limites du déploiement) ont été rédigées par M1 à partir du code, faute de temps : à relire par M2 avant la remise |
+| Statut | ✅ |
+
+#### Étape A-20 — Mise en conformité avec le cahier des charges (PDF « Projet 4 »)
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `feature/cahier-des-charges` |
+| Écarts trouvés en relisant le PDF | (1) pipeline non déclenché par la CI/CD ; (2) règle `no_regression` sans modèle de référence (toujours vraie) ; (3) registre sans commit ni auteur ; (4) ni déploiement progressif ni rollback ; (5) pas de test de robustesse ; (6) pas de push vers un registre d'images ; (7) jeu de données non déposé dans MinIO |
+| (3) Provenance | `src/models/provenance.py` : `git_commit`, `code_modified`, `author` (`PIPELINE_AUTHOR`, `GITHUB_ACTOR` ou `git config user.name`), `trained_at` dans `training_result.json` et en tags MLflow |
+| (2) Modèle en production | `src/models/registry.py` : l'Agent Release écrit `models/production.json` (+ copie locale) après un déploiement réussi, avec le modèle remplacé dans `previous`. L'Agent QA recharge ce modèle, revérifie son SHA-256 (sinon arrêt) et l'évalue sur le **même** `test.csv` ; `regression.baseline_model_sha256` et `baseline_note` ajoutés au rapport QA (contrat mis à jour, ajout compatible) |
+| (5) Robustesse | `src/qa/robustness.py` : bruit gaussien 10 % de l'écart-type sur les numériques, 10 % de catégories inconnues ; graine 42 ; baisse de F1 et PR-AUC. **Mesure seulement, pas une règle du Gate** (D17) |
+| (4) Progressif + rollback | `k8s/serving.yaml` : 2 répliques, `RollingUpdate` `maxSurge 1` / `maxUnavailable 0`, `minReadySeconds 5`, `progressDeadlineSeconds 90`, `revisionHistoryLimit 5`. `deploy.py` : `rollout undo` automatique si la nouvelle version n'est pas prête (`RolledBackError`), `rollback()` manuel ; `python -m src.orchestration.run rollback` (registre remis au modèle précédent) |
+| (6) Registre d'images | Add-on `registry` de minikube (`localhost:5000` vu du nœud) : `ctr tag` + `ctr push --plain-http`, copie locale retirée, `imagePullPolicy: Always` ; `IMAGE_REGISTRY=` désactive |
+| (7) Dépôt MinIO | `python -m src.data.deposit <csv>` → `datasets/incoming/` ; l'Agent Data accepte `--raw s3://datasets/incoming/<fichier>.csv` (bucket et dossier imposés, CSV seulement) |
+| (1) CI/CD | `.github/workflows/pipeline.yml` (fusion dans `main` ou manuel) : MinIO jetable aux identifiants générés, jeu UCI téléchargé et SHA-256 vérifié, dépôt dans MinIO, phase 1. `.github/workflows/pipeline-pc-a.yml` (manuel) : runner auto-hébergé sur PC A, phases `pipeline` / `release` / `rollback` ; option `--require-release` (code 3 si rien n'est déployé) |
+| Vérifications réelles | **Tests** : 192 passent. **Phase 1 réelle** `20261214T141232Z-b93e0c` : comparée au modèle en production `6e36c227…` sur le même test → pas de régression (F1 +0,102 ; P +0,105 ; R +0,033 ; PR-AUC +0,140) ; robustesse : PR-AUC −0,020 (bruit) / −0,022 (catégories inconnues) ; Gate FAIL (équité âge seule), F1 0,4592 identique au 13/12 ; fiche : commit `27e1174`, `code_modified: true`, auteur `agbodjivewe`. **Dépôt MinIO** : `bank.csv` déposé puis lu par l'Agent Data, run `20261214T141459Z-6dc22f` : **régression du rappel (−0,125) détectée**, Gate FAIL (archivé). **CI répétée en local** avec un MinIO jetable (port 9100) : extraction + SHA-256 OK, dépôt, phase 1 complète, « aucun modèle en production » |
+| Vérifications Kubernetes | Redéploiement du run approuvé `20261214T131359Z-271d7a` : 2/2 répliques, `production.json` écrit. **Rollback automatique réel** : version cassée (empreinte attendue fausse) → pod en erreur, `rollout status` échoue après 90 s, `rollout undo`, anciennes répliques toujours servies, `/health` OK avec `6e36c227…` (révision 3). **Registre** : image `localhost:5000/bank-mlops-serving:6e36c2271f6c` poussée, événement « Successfully pulled image » (révision 4). **Rollback manuel** sans modèle précédent : refusé, cluster intact. `release --require-release` sur le run réel : code 3 |
+| Incidents | Caractère « ↳ » non affichable par la console Windows (cp1252) → remplacé par « · ». Un redéploiement du même modèle écrasait le vrai « previous » du registre → corrigé et testé |
+| Statut | ✅ — à relire par M2 (Release, CI/CD) et M3 (QA : comparaison, robustesse) |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -536,7 +590,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | D14 | 12/12/2026 | Le professeur a donné son accord pour l'interface React ; le code Streamlit est retiré de `main` (PR #4). `streamlit==1.40.1` reste dans `requirements.txt`, marqué temporaire | Conserver Streamlit tant que React n'est pas validé (D12) | Accord du professeur pour React, communiqué par M3. Le retrait de la dépendance dans `requirements.txt`, fichier partagé, reste à décider par l'équipe | Équipe |
 | D15 | 13/12/2026 | **Option B** : aucune correction d'équité retenue ; le modèle reste refusé par le Quality Gate ; les expériences (seuils par âge, ExponentiatedGradient, ThresholdOptimizer, retrait de `age`, seuil unique) sont présentées dans le rapport | A : seuils par âge (D13) | Membre 2 : règle de décision dépendant directement de l'âge, baisse du recall (0,639 → 0,508), aucune méthode sans âge n'atteint la PR-AUC de 0,40. Pas d'unanimité pour A (M1 et M3 favorables) → option prudente. `run_qa` n'est pas modifié ; la PR brouillon `feature/fairness-thresholds` n'est pas fusionnée | Équipe |
 | D16 | 14/12/2026 | Le déploiement Docker/Kubernetes, non commencé, est repris par M1 sur le PC A ; M2 garde ses sections du rapport et présentera le déploiement à la soutenance. M2 et M3 étant indisponibles, les PR sont fusionnées par M1 dès que la CI est verte, avec relecture par les pairs après fusion | Attendre M2 ; supprimer le déploiement du périmètre | Passation écrite de M2 (état d'avancement du 14/12, « à reprendre ») ; le déploiement est exigé par le sujet ; rendu imminent. Les PR restent obligatoires (pas de push sur `main`) | M1, sur passation de M2 |
-| D17 | | | | | |
+| D17 | 14/12/2026 | Mise en conformité avec le PDF (A-20) réalisée par M1, y compris dans les domaines de M2 (Release, CI/CD) et M3 (QA). La robustesse est **mesurée** mais n'est **pas** une règle du Gate ; aucun seuil existant n'est modifié. Le déploiement depuis la CI passe par un runner auto-hébergé sur PC A, déclenché à la main | Laisser ces points en « limites » ; ajouter une règle de robustesse ; tout exécuter sur les machines de GitHub | Le PDF les exige (livrables : « pipeline déclenché par la CI/CD », comparaison au modèle en production, rollback, push registre). Modifier les critères du Gate demande l'accord de l'équipe. GitHub n'a pas accès au cluster ni à l'approbation de PC A | M1 ; à valider par M2 et M3 |
+| D18 | | | | | |
 
 ## 7. Difficultés rencontrées et résolutions
 
@@ -575,6 +630,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #16 | `feature/serving` → `main` | Service de prédiction (vérification du SHA-256 au démarrage) | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `c9e071e`) |
 | #17 | `feature/pipeline-api` → `main` | API de pilotage du pipeline (reprise du travail du membre 2) | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `30869e3`) |
 | #18 | `feature/deployment` → `main` | Déploiement Docker + Kubernetes par l'Agent Release, données simulées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `f842d56`) |
+| #19 | `docs/readme` → `main` | README réécrit pour tout le pipeline ; PR #15 à #18 notées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `27e1174`) |
+| #__ | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | | ☐ | |
 
 ---
 
@@ -593,6 +650,9 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 - Les runs de démonstration utilisent des données simulées : ils ne présentent aucun résultat réel sur Bank Marketing.
 - L'API de la partie QA lit un dossier local (`QA_REPORTS_DIR`) ; la lecture depuis MinIO n'est pas encore implémentée.
 - Les tests du frontend simulent le serveur ; les règles d'approbation sont testées côté API (`tests/qa/test_api.py`).
+- La robustesse est mesurée mais n'est pas une règle du Gate (D17). Le modèle en production est le modèle simulé : la comparaison sur données réelles démontre le mécanisme.
+- Registre d'images interne à minikube, en HTTP, sans authentification ; registre du modèle en production limité à un niveau d'historique.
+- Runner auto-hébergé sur PC A : du code venu de GitHub s'y exécute ; ne le démarrer que pendant la démonstration.
 - ______________________________________________________________
 
 ---

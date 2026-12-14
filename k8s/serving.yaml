@@ -1,5 +1,5 @@
 # Service de prédiction. Appliqué UNIQUEMENT par l'Agent Release, après approbation valide.
-# ${IMAGE} et ${MODEL_SHA256} sont remplacés par l'Agent Release (src/release/deploy.py).
+# ${IMAGE}, ${MODEL_SHA256} et ${PULL_POLICY} sont remplacés par l'Agent Release (src/release/deploy.py).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,8 +7,22 @@ metadata:
   namespace: bank-mlops
   labels:
     app: bank-mlops-serving
+  annotations:
+    kubernetes.io/change-cause: "Agent Release : image ${IMAGE}"   # lisible dans rollout history
 spec:
-  replicas: 1
+  # Déploiement progressif : 2 répliques remplacées une par une. Une nouvelle réplique
+  # doit être prête (readinessProbe) depuis 5 s avant qu'une ancienne soit arrêtée :
+  # le service ne s'interrompt jamais. Si la nouvelle version n'est pas prête dans
+  # progressDeadlineSeconds, l'Agent Release annule (kubectl rollout undo).
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  minReadySeconds: 5
+  progressDeadlineSeconds: 90
+  revisionHistoryLimit: 5                   # versions conservées pour le rollback
   selector:
     matchLabels:
       app: bank-mlops-serving
@@ -28,7 +42,7 @@ spec:
       containers:
         - name: serving
           image: ${IMAGE}
-          imagePullPolicy: Never            # image construite localement et chargée dans minikube
+          imagePullPolicy: ${PULL_POLICY}   # Always : tirée du registre du cluster (Never sans registre)
           ports:
             - containerPort: 8080
           env:

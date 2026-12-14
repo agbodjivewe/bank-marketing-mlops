@@ -23,6 +23,7 @@ from sklearn.metrics import (
 from src.data.data_preparation import DEFAULT_RANDOM_STATE
 from src.data.data_versioning import compute_sha256
 from src.models.model_pipeline import build_candidates, compare_models, split_features_target
+from src.models.provenance import collect_provenance
 
 SELECTION_METRIC = "pr_auc"
 EXPERIMENT_NAME = "bank-marketing"
@@ -95,6 +96,8 @@ def train_model(
             "test_sha256": files["test"]["sha256"],
             "selection_metric": SELECTION_METRIC,
             "random_state": random_state,
+            # Registre : version du code, auteur et date (cahier des charges §2.3)
+            **collect_provenance(),
             "hyperparameters": {
                 k: v if isinstance(v, (int, float, str, bool, type(None))) else str(v)
                 for k, v in model.named_steps["model"].get_params().items()
@@ -109,7 +112,8 @@ def train_model(
         mlflow.log_params(
             {k: result[k] for k in ("model_name", "dataset_sha256", "selection_metric", "random_state")}
         )
-        mlflow.set_tag("model_sha256", result["model_sha256"])
+        mlflow.set_tags({"model_sha256": result["model_sha256"],
+                         "git_commit": result["git_commit"], "author": result["author"]})
         mlflow.log_metrics({f"test_{k}": v for k, v in test_metrics.items()})
         mlflow.log_artifacts(str(out_dir))
     return result

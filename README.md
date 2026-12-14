@@ -13,17 +13,20 @@ déclaratif **et** qu'un humain approuve ce modèle précis, identifié par son 
 ## Architecture
 
 ```
+Dépôt :   nouveau CSV dans MinIO (datasets/incoming/) · déclenchement : GitHub Actions ou CLI/API
+
 Phase 1 :  Agent Data ──► Agent Training ──► Agent QA + Quality Gate ──► PASS : attente d'approbation
            (validation,    (4 modèles, CV,     (métriques, fuite,          FAIL : arrêt
-            SHA-256,        MLflow)             régression, équité)       échec d'un agent : arrêt + failure.json
-            split 80/20)
+            SHA-256,        MLflow, commit,     équité, robustesse,       échec d'un agent : arrêt + failure.json
+            split 80/20)    auteur)             vs modèle en production)
 
 Approbation humaine :  interface React + API FastAPI  →  approval.json lié au SHA-256 du modèle
 
-Phase 2 :  Contrôle de l'approbation ──► Agent Release ──► docker build → minikube → kubectl apply
-           (SHA recalculé)               (Gate PASS, approbation, SHA revérifiés)
+Phase 2 :  Contrôle de l'approbation ──► Agent Release ──► build → push registre → déploiement progressif
+           (SHA recalculé)               (Gate PASS, approbation,    (2 répliques, rollback automatique)
+                                          SHA revérifiés)            → models/production.json
 
-Stockage : MinIO (buckets datasets, models, reports) · Suivi : MLflow (./mlruns) · CI : GitHub Actions
+Stockage : MinIO (buckets datasets, models, reports) · Suivi : MLflow (./mlruns) · CI/CD : GitHub Actions
 ```
 
 | Membre | Rôle |
@@ -83,10 +86,15 @@ python -m src.data.data_validation --separator ";"
 ### 2. Phase 1 : données → entraînement → QA + Quality Gate
 
 ```powershell
-python -m src.orchestration.run pipeline
+python -m src.orchestration.run pipeline                                   # data/raw/bank-full.csv
+# ou : déposer un nouveau jeu de données dans MinIO, puis lancer le pipeline depuis MinIO
+python -m src.data.deposit data/raw/bank.csv
+python -m src.orchestration.run pipeline --raw s3://datasets/incoming/bank.csv
 ```
 
-Affiche la trace de chaque agent et l'identifiant du run. Les rapports sont écrits dans
+L'Agent QA compare le nouveau modèle au **modèle en production** (`models/production.json`) sur le
+même jeu de test (règle `no_regression`) et mesure sa **robustesse** (données bruitées, catégories
+inconnues). Affiche la trace de chaque agent et l'identifiant du run. Les rapports sont écrits dans
 `artifacts/reports/<run_id>/` et envoyés dans MinIO. Avec le vrai dataset, le Gate rend **FAIL**.
 
 ### 3. Approbation humaine (interface)
@@ -104,10 +112,19 @@ a rendu FAIL (400), décision définitive (409), SHA-256 et résultat du Gate re
 
 ```powershell
 minikube start
+minikube addons enable registry          # une fois : registre d'images du cluster (localhost:5000)
 $env:RELEASE_TARGET = "minikube"
 python -m src.orchestration.run release --run-id <run_id>
 kubectl --context minikube -n bank-mlops get deploy,pods,svc
+kubectl --context minikube -n bank-mlops rollout history deployment/bank-mlops-serving
+python -m src.orchestration.run rollback # retour manuel au modèle précédemment déployé
 ```
+
+L'Agent Release construit l'image, la **pousse dans le registre** du cluster, puis la déploie
+**progressivement** (2 répliques remplacées une à une). Si la nouvelle version n'est pas prête en
+90 s : `kubectl rollout undo` automatique, arrêt et notification. Après un déploiement réussi, le
+modèle est inscrit dans `models/production.json` (référence de l'Agent QA). `IMAGE_REGISTRY=` (vide)
+désactive le registre.
 
 Sans approbation valide : « Aucune approbation pour ce run : déploiement interdit ». Sans
 `RELEASE_TARGET`, la release est seulement autorisée (aucun déploiement).
@@ -155,25 +172,38 @@ diffère de l'empreinte approuvée (`MODEL_SHA256`).
 ## Tests et intégration continue
 
 ```powershell
-python -m pytest -q          # 169 tests ; MinIO, Docker et kubectl sont simulés
+python -m pytest -q          # 192 tests ; MinIO, Docker et kubectl sont simulés
 cd frontend; npm test
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`, permissions en lecture seule) lance à chaque PR : tests
-Python, `pip check`, lint + tests + compilation du frontend. Aucun push direct sur `main` : tout passe
-par des Pull Requests.
+Trois workflows GitHub Actions, permissions en lecture seule :
+
+| Workflow | Déclenchement | Rôle |
+|---|---|---|
+| `ci.yml` | Chaque PR et fusion vers `main` | Tests Python, `pip check`, lint + tests + compilation du frontend |
+| `pipeline.yml` | Fusion dans `main` (code, config, dépendances) ou manuel | MinIO jetable, téléchargement du jeu UCI (SHA-256 vérifié), dépôt dans MinIO, phase 1 complète ; rapports joints au job |
+| `pipeline-pc-a.yml` | Manuel uniquement | Sur le PC de démonstration (runner auto-hébergé) : `pipeline`, `release` (déploiement Kubernetes) ou `rollback` |
+
+**Installer le runner sur le PC de démonstration** (une fois) : GitHub → Settings → Actions →
+Runners → *New self-hosted runner* → Windows ; suivre les commandes affichées dans un dossier hors du
+projet (par exemple `C:\actions-runner`) et ajouter l'étiquette `bank-mlops` lors de `config.cmd`.
+Créer la variable de dépôt `BANK_MLOPS_HOME` (Settings → Secrets and variables → Actions →
+Variables) avec le chemin du projet. Lancer `run.cmd` seulement pendant la démonstration (pas de
+service Windows), avec Docker Desktop, MinIO et minikube démarrés.
+
+Aucun push direct sur `main` : tout passe par des Pull Requests.
 
 ## Structure
 
 ```
 src/agents/         Agents Data, Training, QA, Release
 src/orchestration/  Graphes LangGraph (phases 1 et 2), état partagé, ligne de commande
-src/data/           Validation, préparation, versionnement SHA-256, données simulées
-src/models/         Pipelines scikit-learn, entraînement
-src/qa/             Métriques, fuite, régression, équité, Quality Gate, approbation
+src/data/           Validation, préparation, versionnement SHA-256, dépôt MinIO, données simulées
+src/models/         Pipelines scikit-learn, entraînement, provenance, registre du modèle en production
+src/qa/             Métriques, fuite, régression, équité, robustesse, Quality Gate, approbation
 src/api/            API FastAPI (QA + pilotage du pipeline)
 src/serving/        Service de prédiction déployé
-src/release/        Déploiement Docker + Kubernetes
+src/release/        Déploiement Docker + registre + Kubernetes, rollback
 src/storage/        Client MinIO, création des buckets
 src/comparison/     Pipeline classique vs agentique
 frontend/           Interface React (Vite, TypeScript)
@@ -194,5 +224,7 @@ docs/               Rapport, compte rendu des étapes, contrat d'état, script d
 - L'approbateur saisit son nom à la main : pas d'authentification.
 - Une décision humaine est définitive pour un run : pour revenir dessus, il faut un nouveau run.
 - Les agents partagent le même compte MinIO.
-- Déploiement local uniquement (minikube, sans registre d'images ni HTTPS).
+- Déploiement local uniquement (minikube à un nœud ; registre interne en HTTP sans authentification ; pas de HTTPS).
+- La robustesse est mesurée mais n'est pas une règle du Quality Gate.
+- Le runner auto-hébergé exécute du code venu de GitHub sur le PC de démonstration : ne le démarrer que pendant la démo.
 - Le modèle réel ne respecte pas la règle d'équité selon l'âge : il n'est pas déployé (D15).

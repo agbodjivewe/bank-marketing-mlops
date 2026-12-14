@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from src.data.data_versioning import compute_sha256
+from src.models.registry import load_production, record_production, restore_previous
 from src.qa.approval import verify_approval
 from src.storage import minio_client
 
@@ -128,14 +129,23 @@ def run_release_agent(state: Dict[str, Any]) -> Dict[str, Any]:
             from src.release.deploy import deploy_model
 
             image = deploy_model(model_path, actual_sha)
+            # Registre : ce modèle devient la référence de l'Agent QA pour les runs suivants.
+            record_production(state.get("artifacts_dir", "artifacts"), {
+                "pipeline_run_id": run_id,
+                "model_run_id": model_run_id,
+                "model_sha256": actual_sha,
+                "image": image,
+                "approver": approval.get("approver"),
+            })
             return {
                 "current_step": "release",
                 "status": "released",
                 "release_status": "RELEASED",
                 "image_tag": image,
                 "trace": verified + [
-                    f"Agent Release : image {image} construite et déployée sur Kubernetes "
-                    "(minikube, namespace bank-mlops), pod prêt.",
+                    f"Agent Release : image {image} déployée progressivement sur Kubernetes "
+                    "(minikube, namespace bank-mlops, 2 répliques prêtes).",
+                    "Agent Release : registre mis à jour (models/production.json).",
                 ],
             }
         if target != "none":
@@ -162,4 +172,37 @@ def run_release_agent(state: Dict[str, Any]) -> Dict[str, Any]:
             "trace": [
                 "Agent Release : release refusée à la suite d'une vérification échouée."
             ],
+        }
+
+
+def run_rollback(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Retour arrière manuel : Kubernetes revient à la version précédente, et le registre aussi.
+
+    Seul l'Agent Release touche au cluster : le rollback passe donc par lui. Il ne remet
+    en service qu'un modèle qui avait déjà été approuvé et déployé.
+    """
+    try:
+        if os.getenv("RELEASE_TARGET", "none") != "minikube":
+            raise ValueError("Rollback impossible : aucune cible RELEASE_TARGET=minikube configurée.")
+        from src.release.deploy import rollback
+
+        artifacts_dir = state.get("artifacts_dir", "artifacts")
+        production = load_production(artifacts_dir)
+        if not production or not production.get("previous"):
+            raise ValueError("Aucun modèle précédent dans le registre : rien à rétablir.")
+        rollback()                                  # le cluster d'abord…
+        restored = restore_previous(artifacts_dir)  # …puis le registre, seulement si le cluster a suivi
+        return {
+            "current_step": "rollback",
+            "status": "rolled_back",
+            "release_status": "RELEASED",
+            "model_sha256": restored["model_sha256"],
+            "trace": [f"Agent Release : rollback effectué, le modèle {restored['model_sha256'][:12]}… "
+                      f"(run {restored['pipeline_run_id']}) est de nouveau en production."],
+        }
+    except Exception as exc:
+        return {
+            "current_step": "rollback",
+            "status": "failed",
+            "errors": [f"Agent Release (rollback) : {type(exc).__name__}: {exc}"],
         }

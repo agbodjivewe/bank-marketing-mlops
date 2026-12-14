@@ -39,7 +39,7 @@ def timed(name: str, agent: Callable[[Dict[str, Any]], Dict[str, Any]]):
         update = agent(state)
         outcome = "ÉCHEC" if update.get("status") == "failed" else "OK"
         line = f"{name} : {outcome} ({time.perf_counter() - start:.2f} s)"
-        return {**update, "trace": update.get("trace", []) + [line]}
+        return {**update, "trace": [line] + update.get("trace", [])}  # résultat, puis détails
 
     return node
 
@@ -51,19 +51,33 @@ def run_qa_node(state: Dict[str, Any]) -> Dict[str, Any]:
     try:
         run_id = state["pipeline_run_id"]
         artifacts = Path(state.get("artifacts_dir", "artifacts"))
-        _, decision, folder = run_quality_step(
+        report, decision, folder = run_quality_step(
             Path(state["data_local_dir"]),
             artifacts / "models" / state["model_run_id"],
             run_id,
             reports_dir(state),
+            artifacts_dir=artifacts,
         )
         uri = upload_reports(folder, run_id)
-        return {
+        update = {
             "current_step": "qa",
             "qa_report_uri": f"{uri}qa_report.json",
             "gate_decision": decision["decision"],
             "gate_decision_uri": f"{uri}gate_decision.json",
         }
+        regression = report.get("regression") or {}
+        if regression.get("baseline_note"):
+            verdict = "" if not regression.get("baseline_available") else (
+                " : pas de régression" if regression.get("passed")
+                else f" : RÉGRESSION sur {', '.join(regression['regressed_metrics'])}")
+            update["trace"] = [f"  · {regression['baseline_note']}{verdict}"]
+        robustness = report.get("robustness")
+        if robustness:
+            drops = ", ".join(f"{name} {p['drop']['pr_auc']:.3f}"
+                              for name, p in robustness["perturbations"].items())
+            update.setdefault("trace", []).append(
+                f"  · robustesse (baisse de PR-AUC sur données perturbées) : {drops}")
+        return update
     except Exception as exc:
         return {"current_step": "qa", "status": "failed",
                 "errors": [f"Agent QA : {type(exc).__name__}: {exc}"]}

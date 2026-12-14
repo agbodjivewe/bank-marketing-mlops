@@ -19,7 +19,8 @@ Dans PowerShell, à la racine du projet, environnement activé (`.venv\Scripts\A
 | 5 | Un run complet déjà fait (filet de sécurité) | `python -m src.orchestration.run pipeline` → noter le `pipeline_run_id` | 🟢 |
 | 6 | MLflow | Terminal dédié : `python -m mlflow ui --backend-store-uri ./mlruns --port 5000` | 🟢 |
 | 7 | API + interface React | Runs de démonstration : `python -m src.dashboard.demo` (crée seulement ceux qui manquent) · Terminal 1 : `python -m uvicorn src.api.main:app --port 8000` · Terminal 2 : `cd frontend; npm install; npm run dev` | 🟢 |
-| 8 | Kubernetes | Docker Desktop lancé, puis `minikube start` ; vérifier `kubectl --context minikube get nodes` → `Ready`. Préparer un run simulé PASS **non approuvé** : `python -m src.data.simulated_dataset` puis `python -m src.orchestration.run pipeline --raw data/raw/simulated_bank.csv` (noter son identifiant) | 🟢 |
+| 8 | Kubernetes | Docker Desktop lancé, puis `minikube start` et `minikube addons enable registry` ; vérifier `kubectl --context minikube get nodes` → `Ready`. Préparer un run simulé PASS **non approuvé** : `python -m src.data.simulated_dataset` puis `python -m src.orchestration.run pipeline --raw data/raw/simulated_bank.csv` (noter son identifiant) | 🟢 |
+| 8 bis | Runner GitHub (CI/CD) | Dans `C:\actions-runner` : `.\run.cmd` → « Listening for Jobs ». Variable de dépôt `BANK_MLOPS_HOME` = chemin du projet. Le dossier du projet doit être sur `main` à jour | 🟢 |
 | 9 | Onglets ouverts | MinIO `http://localhost:9001` · MLflow `http://localhost:5000` · React `http://localhost:5173` · GitHub (onglet *Actions* et liste des PR) · `docs/rapport/figures/fig2_equite_age.png` | — |
 | 10 | Terminal lisible | Police agrandie (Ctrl + molette), fenêtre plein écran | — |
 
@@ -159,12 +160,15 @@ $env:RELEASE_TARGET = "minikube"
 python -m src.orchestration.run release --run-id <run simulé>
 ```
 
-Résultat réel (14/12/2026, run `20261214T131359Z-271d7a`) : trace « image bank-mlops-serving:6e36c2271f6c construite et déployée sur Kubernetes », `status: released`, en 23 s.
+Variante CI/CD (à privilégier si le runner tourne) : onglet *Actions* → « Pipeline sur PC A (déploiement) » → *Run workflow* → phase `release`, `run_id` du run simulé.
 
-3. Montrer le cluster : `kubectl --context minikube -n bank-mlops get deploy,pods,svc` → pod `Running 1/1`.
+Résultat réel (14/12/2026, run `20261214T131359Z-271d7a`) : trace « image localhost:5000/bank-mlops-serving:6e36c2271f6c déployée progressivement sur Kubernetes (… 2 répliques prêtes) », puis « registre mis à jour (models/production.json) », `status: released`.
+
+3. Montrer le cluster : `kubectl --context minikube -n bank-mlops get deploy,pods,svc` → `2/2`, puis `kubectl --context minikube -n bank-mlops rollout history deployment/bank-mlops-serving` (une révision par déploiement, avec l'image du registre).
+3 bis. Rollback manuel : `python -m src.orchestration.run rollback` → le modèle précédent est rétabli dans le cluster puis dans le registre (`artifacts\models\production.json`). Sans modèle précédent, il est refusé.
 4. Montrer le refus sur le vrai modèle, **avec le déploiement toujours activé** : `python -m src.orchestration.run release --run-id 20261213T140010Z-42638f` → « Aucune approbation pour ce run : déploiement interdit ».
 
-> « Seul l'Agent Release touche Kubernetes, et seulement après Gate PASS, approbation humaine et empreinte vérifiée. Le pod revérifie lui-même l'empreinte au démarrage. Ce qui tourne ici est un modèle entraîné sur des **données simulées** : notre vrai modèle, lui, est bloqué par le Gate. »
+> « Seul l'Agent Release touche Kubernetes, et seulement après Gate PASS, approbation humaine et empreinte vérifiée. L'image passe par un registre, les deux répliques sont remplacées une à une, et si la nouvelle version ne démarre pas, l'agent revient seul à l'ancienne : nous l'avons testé avec une version volontairement cassée. Le pod revérifie lui-même l'empreinte au démarrage. Ce qui tourne ici est un modèle entraîné sur des **données simulées** : notre vrai modèle, lui, est bloqué par le Gate. »
 
 ---
 
@@ -182,9 +186,14 @@ Ouvrir `artifacts\comparison\20261213T141718Z\summary.md`, ou la section 5 du ra
 
 ---
 
-## 11. CI GitHub — 30 s — M3 🟢
+## 11. CI/CD GitHub — 30 s — M3 🟢
 
-Onglet *Actions* : checks verts sur les PR. Permissions en lecture seule (`contents: read`), tests Python et `pip check` à chaque PR, et aucun push direct sur `main`.
+Onglet *Actions* :
+- `CI` : checks verts sur les PR (tests Python, `pip check`, frontend), permissions en lecture seule ;
+- `Pipeline MLOps` : à chaque fusion dans `main`, GitHub démarre un MinIO jetable, télécharge le jeu UCI (SHA-256 vérifié), le dépose dans MinIO et lance la phase 1 ; ouvrir le résumé du dernier job (trace des agents, décision du Gate) ;
+- `Pipeline sur PC A` : le même pipeline jusqu'au déploiement, lancé à la main (séquence 9).
+
+> « Le pipeline est déclenché par la CI/CD, comme le demande le sujet. Sur les machines de GitHub, il s'arrête au Gate, car l'approbation et le cluster sont sur notre PC. »
 
 ---
 

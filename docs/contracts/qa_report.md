@@ -48,7 +48,9 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
     "tolerances": {"f1": 0.02, "precision": 0.02, "recall": 0.02, "pr_auc": 0.02},
     "deltas": {},
     "regressed_metrics": [],
-    "passed": true
+    "passed": true,
+    "baseline_model_sha256": null,
+    "baseline_note": "aucun modèle en production : premier déploiement"
   },
     "fairness": {
     "sensitive_features": ["age_group", "marital"],
@@ -59,6 +61,16 @@ Le format exact de ces entrées sera fixé dans les contrats n°2 (dataset) et n
     "recall_by_group": {},
     "group_sizes": {},
     "small_groups": {}
+  },
+  "robustness": {
+    "seed": 42,
+    "noise_scale": 0.1,
+    "unseen_rate": 0.1,
+    "perturbations": {
+      "numeric_noise": {"f1": 0.0, "pr_auc": 0.0, "drop": {"f1": 0.0, "pr_auc": 0.0}},
+      "unseen_categories": {"f1": 0.0, "pr_auc": 0.0, "drop": {"f1": 0.0, "pr_auc": 0.0}}
+    },
+    "max_pr_auc_drop": 0.0
   }
 }
 ```
@@ -69,6 +81,8 @@ Règle : si l'Agent QA échoue, il écrit `"status": "error"` avec un message da
 Règle : en cas d'erreur, `metrics`, `leakage_check`, `regression` et `fairness` valent `null`. Le Quality Gate échoue alors automatiquement.
 Règle : le SHA-256 d'un fichier binaire (modèle, jeu de données) est calculé sur ses octets bruts, sans normalisation.
 Règle : au premier run, sans baseline, `regression.passed` vaut `true` et `baseline_available` vaut `false`.
+Règle (ajout du 14/12, compatible avec la version 1.0) : la baseline est le **modèle en production** (`models/production.json`, écrit par l'Agent Release après un déploiement réussi). L'Agent QA le recharge, revérifie son SHA-256 et l'évalue sur le **même** `test.csv` que le nouveau modèle. Un SHA-256 différent arrête la QA. Un modèle en production incompatible avec les données (autre schéma) donne `baseline_available: false`, expliqué dans `baseline_note`.
+Règle (ajout du 14/12) : `robustness` mesure la baisse de F1 et de PR-AUC sur des données perturbées (graine fixe). C'est une mesure, pas une règle du Quality Gate ; en cas d'erreur de la QA, il vaut `null` comme les autres blocs.
 
 ## 3. Sortie 2 : gate_decision.json (produit par le Quality Gate)
 
