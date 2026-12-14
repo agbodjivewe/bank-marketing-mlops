@@ -571,6 +571,10 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #12 | `feature/release-agent` → `feature/integration` | Agent Release (vérification SHA-256 + Gate + approbation) | Membre 1 : approuvée (135 tests) | ✅ 2/2 | 13/12/2026 (merge commit `34c8483`) |
 | #13 | `feature/rapport-membre3` → `main` | Rapport : sections du membre 3 (2.6, 3.4, 4.5, 6), références 12 à 15, captures de l'interface (Fig. 4 à 6) | Membre 1 : modifications demandées (mise en page des figures, mention « données simulées ») ; corrigées par M1 dans la #11 | ✅ 2/2 | 13/12/2026 (squash, commit `c70d74e`) |
 | #14 | `docs/final` → `main` | Captures de l'interface sur le run réel (Fig. 7 et 8, section 4.5), fusion de la #11 notée, étape A-13 | Membre 3 : approuvée | ✅ 2/2 | 13/12/2026 (squash, commit `0812912`) |
+| #15 | `docs/demo-ui` → `main` | Script de démo : séquence 5 (interface), préparation | | ✅ 2/2 | 13/12/2026 (squash, `356178b`) |
+| #16 | `feature/serving` → `main` | Service de prédiction (vérification du SHA-256 au démarrage) | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `c9e071e`) |
+| #17 | `feature/pipeline-api` → `main` | API de pilotage du pipeline (reprise du travail du membre 2) | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `30869e3`) |
+| #18 | `feature/deployment` → `main` | Déploiement Docker + Kubernetes par l'Agent Release, données simulées | Relecture après fusion (D16) | ✅ 2/2 | 14/12/2026 (squash, `f842d56`) |
 
 ---
 
