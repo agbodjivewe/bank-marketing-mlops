@@ -442,6 +442,18 @@ Modifications apportées au contrat après discussion :
 | Tests | 194 passent (+2 : mise en page du PDF) |
 | Statut | ✅ |
 
+#### Étape A-24 — Fiches individuelles de soutenance
+
+| Champ | Contenu |
+|---|---|
+| Date | 14/12/2026 |
+| Branche | `docs/fiches-individuelles` |
+| Contenu | `docs/soutenance/fiche_membre1_wilfried.md`, `fiche_membre2_freddy.md`, `fiche_membre3_mouhamed.md` : pitch d'une minute, preuves Git (commits et PR de chacun), travail des autres dans sa partie (D16, D17 : à relire, à ne pas s'attribuer), notions à comprendre, chiffres mesurés, questions probables, pièges |
+| Source des chiffres | Uniquement des valeurs déjà mesurées dans ce compte rendu et le rapport (ex. Gate 8 règles sur 9, équité âge 0,635, F1 0,459, robustesse −0,020 / −0,022) |
+| PDF | `python -m src.reporting.report_pdf --source <fiche.md> --compact` (nouvelle option : pas de page de titre, sections à la suite) ; 4 pages par fiche, relues en image ; PDF non versionnés |
+| Tests | 195 passent (+1 : mode compact) |
+| Statut | ✅ — chaque membre relit sa fiche et corrige ce qui ne correspond pas à son souvenir |
+
 ### Membre 2 — PC B
 
 #### Étape B-___ — ______________________
@@ -672,7 +684,8 @@ Détail : `artifacts/comparison/20261213T113244Z/` (`results.json`, `summary.md`
 | #20 | `feature/cahier-des-charges` → `main` | Rapport final, guide de soutenance (A-19) ; conformité au PDF : CI/CD qui lance le pipeline, modèle en production, robustesse, provenance, registre d'images, déploiement progressif, rollback, dépôt MinIO (A-20) | À relire par M2 et M3 (D17) | ✅ | 14/12/2026 (squash, `a0ed211`) |
 | #21 | `docs/license` → `main` | Licence MIT (`LICENSE`), section « Licence » du README ; commit resté hors de la #20, fusionnée avant son push | | ✅ | 14/12/2026 (squash, `fb6e492`) |
 | #22 | `docs/publication` → `main` | Passage en public (D18), premier run réel du workflow « Pipeline MLOps » (A-21) | | ✅ | 14/12/2026 (squash, `2986aca`) |
-| #__ | `docs/runner-test` → `main` | Premier pipeline lancé depuis GitHub sur PC A via le runner auto-hébergé (A-22) ; rapport final en PDF (A-23) | | ☐ | |
+| #23 | `docs/runner-test` → `main` | Premier pipeline lancé depuis GitHub sur PC A via le runner auto-hébergé (A-22) ; rapport final en PDF (A-23) | | ✅ | 14/12/2026 (squash, `4cc21bc`) |
+| #24 | `docs/fiches-individuelles` → `main` | Fiches individuelles de soutenance, option `--compact` du générateur PDF (A-24) | | ☐ | |
 
 ---
 
