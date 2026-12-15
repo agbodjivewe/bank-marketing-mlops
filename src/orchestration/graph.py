@@ -31,9 +31,9 @@ def build_pipeline_graph(data_agent=None):
     des incidents) ; par défaut, run_data_agent.
     """
     graph = StateGraph(PipelineState)
-    graph.add_node("data", nodes.timed("Agent Data", data_agent or run_data_agent))
-    graph.add_node("training", nodes.timed("Agent Training", run_training_agent))
-    graph.add_node("qa", nodes.timed("Agent QA + Quality Gate", nodes.run_qa_node))
+    graph.add_node("data", nodes.timed("Agent Data", data_agent or run_data_agent, "data"))
+    graph.add_node("training", nodes.timed("Agent Training", run_training_agent, "training"))
+    graph.add_node("qa", nodes.timed("Agent QA + Quality Gate", nodes.run_qa_node, "qa"))
     graph.add_node("notify_failure", nodes.notify_failure)
     graph.add_node("gate_failed", nodes.gate_failed)
     graph.add_node("await_approval", nodes.await_approval)
@@ -55,7 +55,7 @@ def build_release_graph():
     """Phase 2 : contrôle de l'approbation, puis release."""
     graph = StateGraph(PipelineState)
     graph.add_node("check_approval", nodes.check_approval)
-    graph.add_node("release", nodes.timed("Agent Release", nodes.release))
+    graph.add_node("release", nodes.timed("Agent Release", nodes.release, "release"))
     graph.add_node("notify_failure", nodes.notify_release_failure)
     graph.add_edge(START, "check_approval")
     graph.add_conditional_edges("check_approval", nodes.route_after_approval,

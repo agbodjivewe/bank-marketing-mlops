@@ -108,6 +108,22 @@ L'interface affiche chaque run (métriques, règles du Gate, fuite, régression,
 **Approuver / Rejeter**. Toutes les règles sont appliquées par l'API : approbation impossible si le Gate
 a rendu FAIL (400), décision définitive (409), SHA-256 et résultat du Gate relus par le serveur.
 
+**Pipeline en direct** (`http://localhost:5173/#/live`) : un voyant par étape (Agent Data, Agent Training,
+Agent QA, Quality Gate, approbation humaine, Agent Release), mis à jour chaque seconde pendant que le
+pipeline tourne dans le terminal : gris en attente, bleu en cours (avec chronomètre), vert réussi,
+rouge échec ou refus, orange en attente d'un humain. Chaque étape écrit son état dans
+`artifacts/reports/<run_id>/progress.json`, lu par `GET /api/live` (run le plus récent) et
+`GET /api/pipeline/<run_id>/progress`. Ce fichier sert uniquement à l'affichage : aucune décision ne
+le lit, et une erreur d'écriture n'arrête jamais un agent.
+
+**Prédire** (`http://localhost:5173/#/predict`) : un formulaire envoie un client au modèle **déployé** sur
+Kubernetes et affiche la probabilité de souscription. L'API relaie la requête (`POST /api/predict`,
+`GET /api/serving/health`) vers `SERVING_URL` (par défaut `http://localhost:8090`), ouvert par
+`kubectl --context minikube -n bank-mlops port-forward svc/bank-mlops-serving 8090:80`. La page indique
+l'empreinte du modèle qui a répondu ; `duration` n'est pas demandée (fuite de données). Le fond animé et
+les titres utilisent des composants [React Bits](https://reactbits.dev) (Waves, ShinyText, SpotlightCard),
+copiés dans `frontend/src/components/reactbits/`.
+
 ### 4. Phase 2 : contrôle de l'approbation → Agent Release → Kubernetes
 
 ```powershell
@@ -165,6 +181,16 @@ Ces runs sont nommés `SIMULATED_…` et ne doivent jamais être cités comme de
 | GET | `/api/runs` | Liste des runs (interface QA) |
 | GET | `/api/runs/{run_id}` | Détail d'un run |
 | POST | `/api/runs/{run_id}/approval` | Décision humaine (`verdict`, `approver`, `comment`) |
+
+**Release automatique (option)** : lancer l'API avec `AUTO_RELEASE=1` (et `RELEASE_TARGET=minikube`) pour
+qu'un clic « Approuver » démarre aussitôt la phase 2 dans un processus séparé
+(`src/orchestration/auto_release.py`, journal dans `reports/<run_id>/release.log`). Un rejet ne lance rien ;
+la phase 2 revérifie l'approbation et l'empreinte du modèle ; un verrou `release.lock` empêche un double
+déploiement. Sans la variable, rien ne change : la phase 2 se lance à la main.
+
+```powershell
+$env:AUTO_RELEASE="1"; $env:RELEASE_TARGET="minikube"; python -m uvicorn src.api.main:app --port 8000
+```
 
 **Service de prédiction** (`src.serving.app`, déployé dans Kubernetes, port 8080) : `GET /health`,
 `POST /predict` (15 colonnes client, sans `duration`). Il refuse de démarrer si le SHA-256 du modèle

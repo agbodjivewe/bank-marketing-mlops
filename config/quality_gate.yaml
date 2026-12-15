@@ -32,10 +32,9 @@ checks:
     source: regression.passed
     operator: "=="
     threshold: true
-  - name: fairness_age_group
-    source: fairness.demographic_parity_difference.age_group
-    operator: "<="
-    threshold: 0.30
+  # Décision D21 (15/12/2026, accord des 3 membres) : l'écart de sélection selon l'âge
+  # n'est plus une règle bloquante. Il reste calculé par l'Agent QA, enregistré dans
+  # qa_report.json et affiché dans l'interface ; l'humain qui approuve en tient compte.
   - name: fairness_marital
     source: fairness.demographic_parity_difference.marital
     operator: "<="
