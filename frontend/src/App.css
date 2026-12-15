@@ -6,6 +6,11 @@
 .brand-mark { width: 28px; height: 28px; display: grid; place-items: center; color: #fff; background: #24664d; border-radius: 8px 8px 8px 2px; font-size: 14px; }
 .brand-light { color: #74a78e; padding: 0 1px; }
 .topbar-label { color: #5d6f65; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.topbar-nav { display: flex; gap: 6px; }
+.topbar-nav a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 7px; color: #5d6f65;
+  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; }
+.topbar-nav a:hover { background: #eaf0eb; }
+.topbar-nav a.nav-active { color: #1f4d3a; background: #e3eee6; }
 .status-dot, .api-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #48a779; box-shadow: 0 0 0 3px #e4f2e9; }
 
 .intro { display: flex; justify-content: space-between; align-items: end; padding: 57px 0 33px; }
@@ -55,7 +60,7 @@ tbody tr:hover { background: #fbfcfa; }
 @media (max-width: 700px) {
   .app-shell { padding: 0 18px; }
   .topbar { height: 64px; }
-  .topbar-label { font-size: 9px; }
+  .topbar-label, .topbar-nav a { font-size: 9px; }
   .intro { align-items: start; gap: 18px; flex-direction: column; padding: 39px 0 23px; }
   .intro-copy { max-width: 340px; line-height: 1.55; }
   .panel-heading { padding: 18px; }

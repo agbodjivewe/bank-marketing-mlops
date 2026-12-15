@@ -98,3 +98,49 @@ export type RunDetailData = {
   approval: Approval | null
   problems: string[]
 }
+export type StepStatus = 'pending' | 'running' | 'ok' | 'failed' | 'waiting' | 'blocked'
+
+export type ProgressStep = {
+  label: string
+  status: StepStatus
+  duration_s: number | null
+  started_at: string | null
+  detail: string | null
+}
+
+// reports/<run_id>/progress.json, écrit par le pipeline pendant qu'il tourne.
+export type PipelineProgress = {
+  pipeline_run_id: string
+  phase: 'pipeline' | 'release'
+  status: string
+  started_at?: string
+  updated_at?: string
+  finished_at?: string
+  steps: Record<string, ProgressStep>
+  trace: string[]
+}
+
+export interface ProductionEntry {
+  pipeline_run_id?: string | null
+  model_sha256?: string | null
+  image?: string | null
+  approver?: string | null
+  deployed_at?: string | null
+}
+
+export interface ServingHealth {
+  status: string
+  model_sha256: string
+  threshold: number
+  features: string[]
+  production: ProductionEntry | null
+  matches_registry: boolean
+}
+
+export interface PredictionResult {
+  model_sha256: string
+  threshold: number
+  probability: number
+  subscribe: boolean
+  production: ProductionEntry | null
+}

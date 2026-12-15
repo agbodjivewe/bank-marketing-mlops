@@ -9,7 +9,9 @@ Garde-fous :
 - dataset accepté seulement s'il s'agit d'un fichier CSV existant SOUS data/raw
   (pas de traversée de chemin vers un autre dossier) ;
 - la phase 2 passe par le graphe de release : approbation relue sur disque, SHA-256
-  du modèle recalculé ; l'API ne peut pas la contourner.
+  du modèle recalculé ; l'API ne peut pas la contourner ;
+- les routes de progression (/api/live, /api/pipeline/{run_id}/progress) sont en
+  lecture seule : elles servent la page « Pipeline en direct » de l'interface.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from src.agents.qa_agent import new_run_id
 from src.orchestration.graph import build_pipeline_graph, build_release_graph
+from src.orchestration.progress import PROGRESS_FILE
 
 DEFAULT_DATASET = "data/raw/bank-full.csv"
 RUN_ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[a-f0-9]{6}$")
@@ -74,6 +77,33 @@ def load_run_state(run_id: str) -> dict:
         return json.loads(state_file.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HTTPException(500, f"Impossible de lire l'état de l'exécution : {exc}")
+
+
+def read_progress(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # fichier remplacé pendant la lecture : réessayer
+        raise HTTPException(503, f"Progression momentanément illisible : {exc}")
+
+
+@router.get("/live")
+def live_progress() -> dict:
+    """Progression du run le plus récent (celui que le terminal vient de lancer)."""
+    files = [f for f in (artifacts_dir() / "reports").glob(f"*/{PROGRESS_FILE}")
+             if RUN_ID_PATTERN.fullmatch(f.parent.name)]
+    if not files:
+        raise HTTPException(404, "Aucun run lancé depuis l'ajout de la page en direct.")
+    return read_progress(max(files, key=lambda f: f.stat().st_mtime))
+
+
+@router.get("/pipeline/{run_id}/progress")
+def run_progress(run_id: str) -> dict:
+    """Progression d'un run précis (voyants de chaque étape, trace)."""
+    validate_run_id(run_id)
+    path = artifacts_dir() / "reports" / run_id / PROGRESS_FILE
+    if not path.is_file():
+        raise HTTPException(404, "Aucune progression enregistrée pour ce run.")
+    return read_progress(path)
 
 
 @router.get("/health")

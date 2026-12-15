@@ -1,0 +1,114 @@
+/* Thème « couleurs vives » : chargé en dernier (main.tsx), il remplace les teintes douces des autres
+   feuilles. Pour revenir à l'ancien thème, retirer l'import de ce fichier.
+   Le sens des couleurs ne change pas : vert = réussi, rouge = échec, ambre = attente d'un humain,
+   bleu = en cours ; chaque couleur reste doublée d'une icône et d'un texte. Les textes sur fond coloré
+   utilisent des teintes foncées (contraste ≥ 4,5:1). */
+
+:root {
+  --vivid-green: #00c46a;
+  --vivid-cyan: #00b4ff;
+  --vivid-blue: #2563eb;
+  --vivid-violet: #7c3aed;
+  --vivid-pink: #ff2e88;
+  --vivid-amber: #ffb000;
+  --vivid-red: #ff3b30;
+  --vivid-gradient: linear-gradient(90deg, #00c46a, #00b4ff 35%, #7c3aed 70%, #ff2e88);
+  --button-gradient: linear-gradient(120deg, #047857, #2563eb 55%, #7c3aed);
+  /* Fond posé sur la racine (et non sur body) pour rester derrière les vagues animées. */
+  background:
+    radial-gradient(900px 500px at 0% 0%, #c9ffe5 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, #e4d9ff 0%, transparent 60%),
+    radial-gradient(900px 600px at 50% 110%, #c7efff 0%, transparent 60%),
+    #f6f7ff;
+  background-attachment: fixed;
+}
+
+body { background: transparent; }
+
+/* En-tête */
+.topbar { border-bottom: 0; position: relative; }
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px;
+  background: var(--vivid-gradient); }
+.brand-mark { background: var(--button-gradient); box-shadow: 0 4px 14px #7c3aed55; }
+.brand-light { color: var(--vivid-pink); }
+.topbar-nav a { color: #3b3f63; }
+.topbar-nav a:hover { background: #ffffffb3; color: #5b21b6; }
+.topbar-nav a.nav-active { color: #fff; background: var(--button-gradient); box-shadow: 0 4px 14px #2563eb40; }
+.topbar-nav a.nav-active .status-dot { background: #7dffb8; box-shadow: 0 0 0 3px #ffffff40; }
+.status-dot, .api-dot { background: var(--vivid-green); box-shadow: 0 0 0 3px #00c46a33, 0 0 10px #00c46a; }
+
+/* Titres */
+.eyebrow { font-weight: 700; background: linear-gradient(90deg, #059669, #2563eb, #c026d3);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.intro-copy { color: #4b5375; }
+
+/* Panneaux : bordure dégradée */
+.runs-panel, .rd-panel {
+  border: 2px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, var(--vivid-gradient) border-box;
+  box-shadow: 0 12px 36px -12px #7c3aed40;
+}
+.panel-heading h2, .live-trace-heading h3, .predict-result h2 { color: #1e1b4b; }
+
+/* Boutons */
+.predict-button, .rd-btn-primary { background: var(--button-gradient); border-color: transparent; color: #fff;
+  box-shadow: 0 6px 18px -6px #2563ebaa; }
+.predict-button:hover:not(:disabled), .rd-btn-primary:hover:not(:disabled) { background: var(--button-gradient);
+  filter: brightness(1.12); }
+.refresh-button { border-color: #c4b5fd; color: #4c1d95; }
+.refresh-button:hover:not(:disabled) { border-color: var(--vivid-violet); background: #f5f3ff; }
+.run-link .run-name, .live-link { color: #5b21b6; }
+
+/* Badges d'état */
+.state-en_attente { color: #8a4b00; background: #ffeaa0; }
+.state-approuve { color: #046c3c; background: #b9f6d4; }
+.state-gate_fail, .state-qa_en_erreur, .state-rejete, .state-approbation_invalide, .state-incoherent {
+  color: #b3141d; background: #ffd5d2; }
+.state-incomplet { color: #1e4fa8; background: #d7e6ff; }
+.badge-demo { color: #a1105b; background: #ffd6ea; }
+.notice-error { color: #a1121b; background: #ffe7e5; border-color: #ff9f99; }
+
+/* Pipeline en direct : voyants */
+.live-banner { border-left: 5px solid; }
+.live-banner-info { color: #1d4ed8; background: #dbeafe; border-color: var(--vivid-blue); }
+.live-banner-ok { color: #046c3c; background: #c9f7dd; border-color: var(--vivid-green); }
+.live-banner-warn { color: #8a4b00; background: #fff0bf; border-color: var(--vivid-amber); }
+.live-banner-error { color: #b3141d; background: #ffdcd9; border-color: var(--vivid-red); }
+
+.live-step { background: #fff; }
+.lamp-running { background: var(--vivid-blue); box-shadow: 0 0 0 5px #bfd3ff, 0 0 18px #2563eb; }
+.lamp-ok { background: var(--vivid-green); box-shadow: 0 0 0 5px #b6f5d3, 0 0 18px #00c46a; }
+.lamp-failed { background: var(--vivid-red); box-shadow: 0 0 0 5px #ffcdc9, 0 0 18px #ff3b30; }
+.lamp-waiting { background: var(--vivid-amber); box-shadow: 0 0 0 5px #ffe7a6, 0 0 18px #ffb000; }
+.lamp-pending { border-color: #c7c9e8; color: #8a8fb5; }
+.step-running { border-color: #93b4ff; background: #eef3ff; }
+.step-ok { border-color: #7ee8b0; background: #f0fff6; }
+.step-failed { border-color: #ff9f99; background: #fff3f2; }
+.step-waiting { border-color: #ffd466; background: #fffbea; }
+.step-ok .live-step-status { color: #047857; }
+.step-failed .live-step-status { color: #c0141d; }
+.step-waiting .live-step-status { color: #8a4b00; }
+.live-step:not(:last-child)::after { color: var(--vivid-violet); }
+.live-dot-on { background: var(--vivid-blue); }
+.live-trace { background: linear-gradient(135deg, #12093a, #0b2447); color: #d7e3ff;
+  box-shadow: inset 0 0 0 1px #7c3aed66; }
+
+/* Prédire : cartes SpotlightCard avec bordure dégradée */
+.predict-card.spotlight-card {
+  border: 2px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, var(--vivid-gradient) border-box;
+  box-shadow: 0 14px 40px -14px #7c3aed59;
+}
+
+/* Prédire : résultat */
+.serving-ok { background: #ffffffd9; border-color: #b6f5d3; }
+.verdict-yes .verdict-label { color: #047857; }
+.verdict-no .verdict-label { color: #a14a00; }
+.verdict-proba { background: linear-gradient(90deg, #047857, #2563eb, #7c3aed); -webkit-background-clip: text;
+  background-clip: text; color: transparent; }
+.proba-bar { background: #e7e8f7; }
+.proba-bar span { background: linear-gradient(90deg, var(--vivid-green), var(--vivid-cyan)); box-shadow: 0 0 12px #00b4ff88; }
+.verdict-no .proba-bar span { background: linear-gradient(90deg, var(--vivid-amber), var(--vivid-pink));
+  box-shadow: 0 0 12px #ff2e8866; }
+.predict-field { color: #3b3f63; }
+.predict-field input:focus, .predict-field select:focus { outline-color: var(--vivid-violet); }

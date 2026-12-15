@@ -99,3 +99,34 @@ def test_unknown_or_invalid_run_ids_are_refused(client, env) -> None:
 def test_qa_routes_are_still_served(client, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("QA_REPORTS_DIR", str(tmp_path))
     assert client.get("/api/runs").status_code == 200
+
+
+def _write_progress(tmp_path: Path, run_id: str, status: str) -> Path:
+    folder = tmp_path / "artifacts" / "reports" / run_id
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "progress.json"
+    path.write_text(json.dumps({"pipeline_run_id": run_id, "status": status, "steps": {}}),
+                    encoding="utf-8")
+    return path
+
+
+def test_live_progress_returns_the_most_recent_run(client, env) -> None:
+    import os
+
+    tmp_path, _ = env
+    assert client.get("/api/live").status_code == 404  # aucun run encore
+    old = _write_progress(tmp_path, "20261214T100000Z-aaaaaa", "gate_failed")
+    _write_progress(tmp_path, RUN_ID, "running")
+    os.utime(old, (1, 1))  # l'ancien run est plus vieux
+    _write_progress(tmp_path, "pas-un-run", "running")  # dossier ignoré
+
+    assert client.get("/api/live").json()["pipeline_run_id"] == RUN_ID
+
+
+def test_run_progress_by_id(client, env) -> None:
+    tmp_path, _ = env
+    assert client.get(f"/api/pipeline/{RUN_ID}/progress").status_code == 404
+    _write_progress(tmp_path, RUN_ID, "awaiting_approval")
+    assert client.get(f"/api/pipeline/{RUN_ID}/progress").json()["status"] == "awaiting_approval"
+    assert client.get("/api/pipeline/..%2Fsecret/progress").status_code in {400, 404}
+    assert client.get("/api/pipeline/pas-un-run/progress").status_code == 400

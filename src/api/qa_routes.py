@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from src.dashboard.data import list_runs, load_run, reports_dir
+from src.orchestration import auto_release, progress
 from src.qa.approval import create_approval, save_approval
 
 router = APIRouter(prefix="/api", tags=["qa"])
@@ -60,4 +61,39 @@ def post_approval(run_id: str, request: ApprovalRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    auto = request.verdict == "APPROVED" and _auto_release_possible(base_dir, run_id)
+    _show_decision_on_live_page(base_dir, run_id, request.verdict, request.approver, auto)
+    if auto:
+        auto_release.launch(run_id, base_dir)
     return approval
+
+
+def _auto_release_possible(base_dir, run_id: str) -> bool:
+    """Release automatique (AUTO_RELEASE=1) seulement pour un vrai run du pipeline."""
+    return (auto_release.enabled() and Path(base_dir).name == "reports"
+            and (Path(base_dir) / run_id / "pipeline_state.json").is_file())
+
+
+def _show_decision_on_live_page(base_dir, run_id: str, verdict: str, approver: str,
+                                auto: bool = False) -> None:
+    """Allume le voyant « Approbation humaine » de la page Pipeline en direct.
+
+    Affichage seulement : la phase 2 relit approval.json et revérifie tout. Les runs sans
+    progress.json (runs de démonstration, runs antérieurs à la page) ne sont pas touchés.
+    """
+    if Path(base_dir).name != "reports":  # dossier QA personnalisé : pas de page en direct
+        return
+    state = {"pipeline_run_id": run_id, "artifacts_dir": str(Path(base_dir).parent)}
+    path = progress.progress_path(state)
+    if path is None or not path.is_file():
+        return
+    if verdict == "APPROVED":
+        progress.update(state, step="approval", status="ok", detail="APPROVED",
+                        trace=[f"Modèle approuvé par {approver} dans l'interface : "
+                               + ("phase 2 (release) lancée automatiquement" if auto
+                                  else "lancer la phase 2 (release) pour déployer")],
+                        run_status="approved")
+    else:
+        progress.update(state, step="approval", status="failed", detail="REJECTED",
+                        trace=[f"Modèle rejeté par {approver} dans l'interface : déploiement interdit"],
+                        run_status="rejected")
