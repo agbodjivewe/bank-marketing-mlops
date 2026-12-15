@@ -1,0 +1,15 @@
+/* Composant React Bits (Waves-TS-CSS), copié sans modification depuis https://reactbits.dev/r/Waves-TS-CSS.json
+   (registre shadcn de React Bits). Seule la directive 'use client' (Next.js) a été retirée. */
+.waves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.waves__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}

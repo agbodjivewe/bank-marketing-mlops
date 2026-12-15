@@ -109,3 +109,42 @@ def test_double_decision_renvoie_409(client, tmp_path):
     response = client.post("/api/runs/run-1/approval", json=payload)
 
     assert response.status_code == 409
+
+
+def _live_progress(reports, run_id):
+    from src.orchestration import progress
+    state = {"pipeline_run_id": run_id, "artifacts_dir": str(reports.parent)}
+    progress.update(state, step="gate", status="ok", detail="PASS")
+    progress.update(state, step="approval", status="waiting", run_status="awaiting_approval")
+    return reports / run_id / "progress.json"
+
+
+@pytest.mark.parametrize("verdict, light, status, release", [
+    ("APPROVED", "ok", "approved", "pending"),
+    ("REJECTED", "failed", "rejected", "blocked"),
+])
+def test_decision_lights_the_live_page(tmp_path, monkeypatch, verdict, light, status, release):
+    reports = tmp_path / "reports"
+    monkeypatch.setenv("QA_REPORTS_DIR", str(reports))
+    write_run(reports)
+    path = _live_progress(reports, "run-1")
+
+    response = TestClient(app).post("/api/runs/run-1/approval",
+                                    json={"verdict": verdict, "approver": "Membre 3",
+                                          "comment": "test des voyants"})
+
+    assert response.status_code == 200
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["steps"]["approval"]["status"] == light
+    assert data["steps"]["release"]["status"] == release
+    assert data["status"] == status
+
+
+def test_decision_on_a_run_without_live_page_creates_nothing(tmp_path, monkeypatch):
+    reports = tmp_path / "reports"
+    monkeypatch.setenv("QA_REPORTS_DIR", str(reports))
+    write_run(reports)
+
+    TestClient(app).post("/api/runs/run-1/approval", json={"verdict": "APPROVED", "approver": "M3"})
+
+    assert not (reports / "run-1" / "progress.json").exists()

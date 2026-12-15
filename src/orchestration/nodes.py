@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict
 
 from src.comparison.steps import run_quality_step, upload_reports
 from src.data.data_versioning import compute_sha256
+from src.orchestration import progress
 from src.qa.approval import load_approval, verify_approval
 from src.storage import minio_client
 
@@ -31,15 +32,29 @@ def reports_dir(state: Dict[str, Any]) -> Path:
     return Path(state.get("artifacts_dir", "artifacts")) / "reports"
 
 
-def timed(name: str, agent: Callable[[Dict[str, Any]], Dict[str, Any]]):
-    """Ajoute à la trace le résultat et la durée d'un agent."""
+def timed(name: str, agent: Callable[[Dict[str, Any]], Dict[str, Any]],
+          step: str | None = None):
+    """Ajoute à la trace le résultat et la durée d'un agent.
+
+    step : clé de l'étape dans progress.json (voyants de l'interface) ; l'Agent Data
+    ouvre un nouveau fichier de progression, l'Agent Release appartient à la phase 2.
+    """
+    phase = "release" if step == "release" else "pipeline"
 
     def node(state: Dict[str, Any]) -> Dict[str, Any]:
+        progress.update(state, phase=phase, step=step, status="running",
+                        run_status="running", reset=step == "data")
         start = time.perf_counter()
         update = agent(state)
-        outcome = "ÉCHEC" if update.get("status") == "failed" else "OK"
-        line = f"{name} : {outcome} ({time.perf_counter() - start:.2f} s)"
-        return {**update, "trace": [line] + update.get("trace", [])}  # résultat, puis détails
+        elapsed = time.perf_counter() - start
+        failed = update.get("status") == "failed"
+        line = f"{name} : {'ÉCHEC' if failed else 'OK'} ({elapsed:.2f} s)"
+        trace = [line] + update.get("trace", [])  # résultat, puis détails
+        progress.update(state, phase=phase, step=step, status="failed" if failed else "ok",
+                        duration=elapsed,
+                        trace=trace + [f"! {e}" for e in update.get("errors", [])],
+                        run_status=update.get("status") if step == "release" else None)
+        return {**update, "trace": trace}
 
     return node
 
@@ -111,6 +126,7 @@ def notify_failure(state: Dict[str, Any]) -> Dict[str, Any]:
     """Phase 1 — notification d'échec : failure.json + résumé, puis arrêt."""
     update = _write_failure(state)
     _save_summary(state, update)
+    progress.update(state, trace=update["trace"], run_status="failed")
     return update
 
 
@@ -121,13 +137,17 @@ def notify_release_failure(state: Dict[str, Any]) -> Dict[str, Any]:
     phase 2 ne contient pas les champs de la phase 1, et une nouvelle tentative
     de la phase 2 doit pouvoir repartir de ce résumé.
     """
-    return _write_failure(state)
+    update = _write_failure(state)
+    progress.update(state, phase="release", trace=update["trace"], run_status="failed")
+    return update
 
 
 def gate_failed(state: Dict[str, Any]) -> Dict[str, Any]:
     update = {"status": "gate_failed",
               "trace": ["Quality Gate FAIL : pas d'approbation possible, pas de déploiement"]}
     _save_summary(state, update)
+    progress.update(state, step="gate", status="failed", detail="FAIL", trace=update["trace"],
+                    run_status="gate_failed")
     return update
 
 
@@ -135,6 +155,9 @@ def await_approval(state: Dict[str, Any]) -> Dict[str, Any]:
     update = {"status": "awaiting_approval",
               "trace": ["Quality Gate PASS : en attente de l'approbation humaine (interface React)"]}
     _save_summary(state, update)
+    progress.update(state, step="gate", status="ok", detail="PASS")
+    progress.update(state, step="approval", status="waiting", trace=update["trace"],
+                    run_status="awaiting_approval")
     return update
 
 
@@ -150,7 +173,26 @@ def route_after_qa(state: Dict[str, Any]) -> str:
 
 # ---------- Phase 2 : approbation → release ----------
 
+# Voyant de l'approbation selon le résultat du contrôle.
+APPROVAL_LIGHTS = {"APPROVED": "ok", "PENDING": "waiting", "REJECTED": "failed", "INVALID": "failed"}
+
+
 def check_approval(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Contrôle de l'approbation (phase 2), avec mise à jour des voyants de l'interface."""
+    progress.update(state, phase="release", step="release", status="pending")
+    progress.update(state, phase="release", step="approval", status="running",
+                    run_status="running")
+    update = _check_approval(state)
+    light = ("failed" if update.get("status") == "failed"
+             else APPROVAL_LIGHTS.get(update.get("approval_status"), "failed"))
+    progress.update(state, phase="release", step="approval", status=light,
+                    detail=update.get("approval_status"),
+                    trace=update.get("trace", []) + [f"! {e}" for e in update.get("errors", [])],
+                    run_status=None if light == "ok" else update.get("status"))
+    return update
+
+
+def _check_approval(state: Dict[str, Any]) -> Dict[str, Any]:
     """Relit tout sur disque et recalcule le SHA-256 du modèle avant d'autoriser le release.
 
     Ne fait pas confiance à l'état : un modèle remplacé après l'approbation est refusé.
